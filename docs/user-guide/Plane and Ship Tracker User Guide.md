@@ -2,9 +2,10 @@
 File: Plane and Ship Tracker User Guide.md
 Description: User guide for Plane and Ship Tracker (source of the PDF; tools/generate_user_guide_pdf.py builds it)
 Created: 2026-12-23 22:05 (UTC)
-Last modified: 2026-12-23 22:05 (UTC)
+Last modified: 2026-12-23 22:30 (UTC)
 Change log:
-  2026-12-23 22:05 - Version 0.1: first guide. Screenshots to be added in assets/ (each box in the PDF names its file)
+  2026-12-23 22:30 - Screenshots of the map, details and table
+  2026-12-23 22:05 - Version 0.1: first guide
 -->
 
 # Plane and Ship Tracker — User Guide
@@ -90,8 +91,6 @@ Windows normally treats the dongle as a TV receiver. The app needs Windows' gene
 
 **Take care to choose the dongle.** Zadig replaces the driver of whatever is selected, and choosing a keyboard or mouse would stop it working.
 
-![Zadig with the dongle selected and WinUSB as the new driver.](assets/zadig.png)
-
 You may need to do this again if you move the dongle to a different USB port, or for a second dongle.
 
 ### 3.3 Starting It
@@ -162,8 +161,6 @@ Linux has its own TV driver, which takes the dongle as soon as it is plugged in.
 2. Click **Aircraft** or **Ships** at the top left, to match the antenna.
 3. Click **Set my location**, then click the map where your antenna is.
 
-![The map just after starting, with the Aircraft and Ships buttons at the top left.](assets/getting-started.png)
-
 Aircraft usually appear within seconds. Ships take longer: moored ones may send their position only every three minutes, and **names arrive only every six minutes**, so a ship first shows as a number.
 
 ### 6.3 Your Location
@@ -177,7 +174,7 @@ Setting your location adds range rings to the map and fills in every distance. I
 
 ### 7.1 The Window
 
-![The live map: controls and the list on the left, aircraft with their tracks on the map.](assets/map-aircraft.png)
+![The live map: controls and the list on the left, aircraft with their tracks on the map.](assets/map-aircraft.jpg)
 
 | Part | What it does |
 |---|---|
@@ -204,7 +201,7 @@ An aircraft is removed two minutes after it was last heard.
 
 ### 7.3 Ships
 
-![Ships in harbour, zoomed in so that their names show.](assets/map-ships.png)
+![Ships in and around a harbour. The selected cargo ship is leaving, with its track behind it.](assets/map-ships.jpg)
 
 Ships are coloured by type: cargo green, tankers red, passenger ships blue, fishing boats orange, tugs and service vessels teal, sailing and pleasure boats purple, high-speed craft yellow, and others grey.
 
@@ -226,7 +223,7 @@ Click an aircraft or ship, on the map or in the list, to see its details at the 
 
 ### 8.1 Aircraft
 
-![The details of an aircraft, with its flight number, route, model and owner.](assets/details-aircraft.png)
+![The details of an aircraft, with its route, model and owner.](assets/details-aircraft.png)
 
 Aircraft do not send their flight number, route, model or owner. The app looks these up from the free [adsbdb.com](https://www.adsbdb.com) database.
 
@@ -252,8 +249,6 @@ Click **More filters** for separate boxes, which can be combined:
 | Ships | Name, type, status, destination, callsign, MMSI, station, speed from and to |
 | Both | Name or callsign, aircraft or ship, type, origin, destination, distance from and to |
 
-![More filters opened, with the number of matches shown underneath.](assets/filters.png)
-
 - **Airports** can be a city, a code or a country: `Malaga`, `AGP` or `Spain`.
 - Filters apply to the **map, the list and the table**.
 - The number that match is shown underneath. It also says if any are still being looked up.
@@ -263,7 +258,9 @@ Click **More filters** for separate boxes, which can be combined:
 
 Click **Show table** to see every value for everything heard, and **Show map** to go back.
 
-![The table, sorted by altitude.](assets/table.png)
+![The aircraft table, sorted by callsign.](assets/table-aircraft.png)
+
+![The ships table. Ships shown as numbers have not sent their names yet.](assets/table-ships.png)
 
 - **Click a heading** to sort by it. Click again to reverse the order.
 - **Click a row** to see its details. When you return to the map, it centres on that one.
@@ -273,8 +270,6 @@ Click **Show table** to see every value for everything heard, and **Show map** t
 ## 11. Using Two Dongles
 
 With two dongles plugged in, one receives aircraft and the other ships, all the time. There is nothing to set up: a **Both** button appears, and the page shows which dongle is doing what.
-
-![Aircraft and ships together, with the two dongles named at the top left.](assets/both.png)
 
 - **If the antennas are the wrong way round**, click **Swap dongles**. The choice is remembered.
 - **You can add the second dongle at any time**, while the app is running.
