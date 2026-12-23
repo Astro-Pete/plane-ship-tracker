@@ -243,6 +243,13 @@ fn switchable_hub() -> Result<Arc<Hub>> {
 }
 
 fn share(port: u16) -> Result<()> {
+    if let Some(page) = launcher::running_page() {
+        bail!(
+            "Plane and Ship Tracker is already running and may be using the dongle.\n\
+             Close its map page ({page}) in every browser and wait 10 seconds, or press Ctrl+C\n\
+             in the window that is sharing it. Then try again."
+        );
+    }
     let hub = switchable_hub()?;
     let access = Access::network();
     map::serve(hub.clone(), port, access.clone())?;

@@ -90,14 +90,19 @@ pub fn page_url(port: u16) -> String {
 }
 
 fn running_port() -> Option<u16> {
-    PORTS.into_iter().find(|&p| is_tracker(p).unwrap_or(false))
+    PORTS.into_iter().find(|&p| is_tracker(p, "/api/identity").unwrap_or(false))
 }
 
-fn is_tracker(port: u16) -> std::io::Result<bool> {
+/// The page of a tracker that is already running, without telling it to expect a visitor.
+pub fn running_page() -> Option<String> {
+    PORTS.into_iter().find(|&p| is_tracker(p, "/api/identity?check").unwrap_or(false)).map(page_url)
+}
+
+fn is_tracker(port: u16, path: &str) -> std::io::Result<bool> {
     let timeout = Duration::from_millis(500);
     let mut s = TcpStream::connect_timeout(&SocketAddr::from((Ipv4Addr::LOCALHOST, port)), timeout)?;
     s.set_read_timeout(Some(timeout))?;
-    s.write_all(b"GET /api/identity HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")?;
+    write!(s, "GET {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")?;
     let mut reply = Vec::new();
     // Whatever arrived before an error or timeout is enough to decide.
     let _ = s.take(4096).read_to_end(&mut reply);

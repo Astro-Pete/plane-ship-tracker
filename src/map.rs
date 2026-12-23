@@ -192,6 +192,7 @@ fn respond(hub: &Hub, url: &str) -> Reply {
         "/" => (200, "text/html; charset=utf-8", PAGE.into()),
         // Sent in place of the text body.
         "/icon.png" => (200, "image/png", String::new()),
+        "/api/identity" => (200, "text/plain", IDENTITY.into()),
         "/api/state" => (200, JSON, state(hub).to_string()),
         "/api/trails" => (200, JSON, trails(hub).to_string()),
         _ => (404, "text/plain", "Not found".into()),

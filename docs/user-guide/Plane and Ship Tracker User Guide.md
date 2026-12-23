@@ -192,7 +192,7 @@ Closing the map page does not stop it. To make it stop and no longer start by it
 
 **To update it**, unpack the new version in the same place and run `./setup-linux.sh --always-on` again.
 
-On a Mac or Windows PC, the `share` command (section 13) does the same for as long as its window stays open. Windows may ask whether to allow it on your network: choose private networks only.
+On a Mac or Windows PC, the `share` command (section 13) does the same for as long as its window stays open. Close the normal map page first and wait 10 seconds, as only one copy can use the dongle. Windows may ask whether to allow it on your network: choose private networks only.
 
 ## 6. Getting Started
 
