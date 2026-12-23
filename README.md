@@ -74,6 +74,19 @@ Start it from the menu, or with `./plane-ship-tracker`. It takes the dongle from
 still says the interface is busy, another SDR program is probably running. The log is in
 `~/.local/share/plane-ship-tracker`.
 
+## Always on, for your home network
+
+On a Raspberry Pi or other Linux computer, this starts the tracker now and at every boot, and
+lets other devices on your network open the map at the addresses it prints:
+
+```bash
+./setup-linux.sh --always-on
+```
+
+`--not-always-on` undoes it. On any system, `plane-ship-tracker share` does the same until you
+stop it. Anyone on your network can then see the map, including your saved location, and change
+what is received. Devices on the internet are refused (`src/access.rs`).
+
 ## Run from the terminal
 
 ```bash

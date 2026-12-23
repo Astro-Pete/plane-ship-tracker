@@ -2,8 +2,9 @@
 File: Plane and Ship Tracker User Guide.md
 Description: User guide for Plane and Ship Tracker (source of the PDF; tools/generate_user_guide_pdf.py builds it)
 Created: 2026-12-23 22:05 (UTC)
-Last modified: 2026-12-23 22:45 (UTC)
+Last modified: 2026-12-23 23:15 (UTC)
 Change log:
+  2026-12-23 23:15 - Always-on network mode (section 5.5; also 5.4, 13, 14.2 and 14.3)
   2026-12-23 22:45 - Raspberry Pi (sections 1, 2.3, 5.1, 5.4)
   2026-12-23 22:30 - Screenshots of the map, details and table
   2026-12-23 22:05 - Version 0.1: first guide
@@ -162,11 +163,36 @@ cd plane-ship-tracker-raspberry-pi
 
 3. Unplug the dongle and plug it back in, then start **Plane and Ship Tracker** from the menu.
 
-The map opens in the Pi's own browser, so the Pi needs a screen or a remote desktop such as Raspberry Pi Connect or VNC. It cannot yet be opened from another computer.
+The map opens in the Pi's own browser. To use the Pi without a screen and see the map on your other devices, set it to run all the time (section 5.5).
 
 Use the official power supply: a dongle can drop out if the Pi is short of power.
 
 *The Raspberry Pi version is built and tested automatically on a 64-bit ARM computer, but has not yet been tried on a Pi.*
+
+### 5.5 Always On, for Your Whole Home
+
+A Raspberry Pi, or any Linux computer, can sit near the antenna and run all the time, without a screen. You open the map from a phone, tablet or computer on the same home network. In the app's folder, run:
+
+```
+./setup-linux.sh --always-on
+```
+
+It starts now, and again whenever the Pi starts or if it ever stops by itself. Unplug the dongle and plug it back in the first time. The setup prints the addresses to open, such as:
+
+- `http://raspberrypi.local:8080`, using the Pi's own name
+- `http://192.168.1.20:8080`, using its number. Use this if the name does not work, as on some Android phones
+
+Closing the map page does not stop it. To make it stop and no longer start by itself:
+
+```
+./setup-linux.sh --not-always-on
+```
+
+**Who can open it:** anyone on your home network can see the map, including your saved location, and can change what is received. Devices on the internet are refused. Do not open a port for it on your router: to see the map away from home, use a private VPN such as Tailscale.
+
+**To update it**, unpack the new version in the same place and run `./setup-linux.sh --always-on` again.
+
+On a Mac or Windows PC, the `share` command (section 13) does the same for as long as its window stays open. Windows may ask whether to allow it on your network: choose private networks only.
 
 ## 6. Getting Started
 
@@ -321,6 +347,7 @@ These run in Terminal or a command prompt, in the app's folder. On Windows start
 | Command | What it does |
 |---|---|
 | `app` | Opens the map, the same as double-clicking |
+| `share` | Keeps running, and lets other devices on your home network open the map (section 5.5) |
 | `devices` | Lists the dongles that are plugged in |
 | `aircraft` | A live table of aircraft in the terminal. Add `--map` for a map as well |
 | `ships` | Prints each ship message, then a list of ships at the end |
@@ -352,8 +379,8 @@ The settings are your location, what you last viewed, and which dongle does what
 
 ### 14.2 Privacy
 
-- **Only your own computer can open the map page.**
-- **Your saved location stays on your computer.**
+- **Only your own computer can open the map page**, unless you turn on always-on mode or `share` (section 5.5).
+- **Your saved location stays on your computer.** With `share`, others on your home network can see it.
 - **OpenStreetMap** supplies the background map, so its servers can see which area you are looking at.
 - **adsbdb.com** is sent the callsigns and addresses of the aircraft you receive, to look them up.
 - **Ships** are never looked up.
@@ -370,6 +397,7 @@ The settings are your location, what you last viewed, and which dongle does what
 | Aircraft are listed but not on the map | Not every aircraft sends its position. Others appear once two position messages arrive |
 | Ships show only as numbers | Wait six minutes for their names |
 | The map is blank or grey | Check the internet connection, then reload the page |
+| Another device cannot open the map | Check that it is on the same network, not a guest one, and use the address with numbers. On the Pi, `systemctl status plane-ship-tracker` shows whether it is running |
 | "Lost contact with the tracker" | The app has stopped. Open it again |
 | The app does not start on Windows | Read the message in the window before pressing Enter, and send the log (section 14.1) with your question |
 
@@ -394,3 +422,4 @@ It is not affiliated with any of these projects, or with the makers of the dongl
 - First version: aircraft and ships on a live map, with tracks, details, filters and a table.
 - One dongle, or two at once.
 - Mac, Windows, Linux and Raspberry Pi.
+- Always-on mode, for opening the map from other devices at home.
