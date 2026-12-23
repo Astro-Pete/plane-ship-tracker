@@ -16,6 +16,7 @@ use crate::settings::{self, Jobs, Mode, Settings};
 use crate::ships;
 
 const PAGE: &str = include_str!("../assets/map.html");
+const ICON: &[u8] = include_bytes!("../assets/icon-256.png");
 const JSON: &str = "application/json";
 /// Lets the launcher recognise a tracker that is already running.
 pub const IDENTITY: &str = "plane-ship-tracker";
@@ -113,7 +114,7 @@ pub fn serve(hub: Arc<Hub>, port: u16) -> Result<String> {
                 respond(&hub, request.url())
             };
             let header = |k: &str, v: &str| Header::from_bytes(k, v).expect("static header");
-            let response = Response::from_string(body)
+            let response = Response::from_data(if request.url() == "/icon.png" && status == 200 { ICON.to_vec() } else { body.into_bytes() })
                 .with_status_code(status)
                 .with_header(header("Content-Type", content_type))
                 .with_header(header("Cache-Control", "no-store"));
@@ -186,6 +187,8 @@ fn change(hub: &Hub, url: &str, content_type: &str, body: &str) -> Reply {
 fn respond(hub: &Hub, url: &str) -> Reply {
     match url.split('?').next().unwrap_or_default() {
         "/" => (200, "text/html; charset=utf-8", PAGE.into()),
+        // Sent in place of the text body.
+        "/icon.png" => (200, "image/png", String::new()),
         "/api/state" => (200, JSON, state(hub).to_string()),
         "/api/trails" => (200, JSON, trails(hub).to_string()),
         _ => (404, "text/plain", "Not found".into()),

@@ -59,14 +59,14 @@ Take care to choose the dongle, as this replaces the driver of whatever is selec
 double-click `plane-ship-tracker.exe`. It is not signed, so SmartScreen may ask you to confirm.
 The log is in `%LOCALAPPDATA%\plane-ship-tracker`.
 
-**Linux:** let your user open the dongle, then replug it:
+**Linux:** run the setup once, which lets your user open the dongle and adds the app to your
+menu, then replug the dongle:
 
 ```bash
-sudo cp 60-rtl-sdr.rules /etc/udev/rules.d/
-sudo udevadm control --reload
+./setup-linux.sh
 ```
 
-Then start `./plane-ship-tracker`. It takes the dongle from the kernel's TV driver by itself. If it
+Start it from the menu, or with `./plane-ship-tracker`. It takes the dongle from the kernel's TV driver by itself. If it
 still says the interface is busy, another SDR program is probably running. The log is in
 `~/.local/share/plane-ship-tracker`.
 

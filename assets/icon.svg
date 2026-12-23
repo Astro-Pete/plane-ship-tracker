@@ -1,8 +1,38 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <rect x="100" y="100" width="824" height="824" rx="186" fill="#14508c"/>
-  <g fill="none" stroke="#7fb2e0" stroke-width="14">
-    <circle cx="512" cy="512" r="330"/>
-    <circle cx="512" cy="512" r="210"/>
+  <!-- Rebuild the other icon files with scripts/make-icon.sh after changing this. No filters: macOS draws it. -->
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b3a70"/><stop offset=".55" stop-color="#0f2148"/><stop offset="1" stop-color="#070d20"/></linearGradient>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d5fa8"/><stop offset="1" stop-color="#0a1c42"/></linearGradient>
+    <linearGradient id="hull" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7faff"/><stop offset="1" stop-color="#b9c8e0"/></linearGradient>
+    <linearGradient id="body" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#ffffff"/><stop offset="1" stop-color="#ccd8ec"/></linearGradient>
+    <radialGradient id="glow"><stop offset="0" stop-color="#7fc0ff" stop-opacity=".5"/><stop offset="1" stop-color="#7fc0ff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="warm"><stop offset="0" stop-color="#ffb03a" stop-opacity=".45"/><stop offset="1" stop-color="#ffb03a" stop-opacity="0"/></radialGradient>
+    <clipPath id="shape"><rect x="100" y="100" width="824" height="824" rx="186"/></clipPath>
+  </defs>
+  <g clip-path="url(#shape)">
+    <rect x="100" y="100" width="824" height="824" fill="url(#tile)"/>
+    <g fill="#ffb84d" fill-opacity=".04"><path d="M512 640L1016 246L1010 238Z"/><path d="M512 640L1016 246L999 225Z"/><path d="M512 640L1016 246L984 208Z"/><path d="M512 640L1016 246L965 188Z"/><path d="M512 640L1016 246L943 167Z"/><path d="M512 640L1016 246L917 145Z"/><path d="M512 640L1016 246L888 122Z"/><path d="M512 640L1016 246L855 100Z"/><path d="M512 640L1016 246L819 78Z"/><path d="M512 640L1016 246L779 58Z"/><path d="M512 640L1016 246L736 40Z"/><path d="M512 640L1016 246L689 25Z"/><path d="M512 640L1016 246L639 13Z"/><path d="M512 640L1016 246L587 4Z"/><path d="M512 640L1016 246L532 0Z"/><path d="M512 640L1016 246L475 1Z"/><path d="M512 640L1016 246L417 7Z"/><path d="M512 640L1016 246L357 19Z"/></g>
+    <g fill="none" stroke="#2fcfa6" stroke-width="7">
+      <circle cx="512" cy="640" r="215" opacity=".55"/><circle cx="512" cy="640" r="345" opacity=".4"/><circle cx="512" cy="640" r="475" opacity=".28"/>
+    </g>
+    <path d="M512 640L1016.3 246.0" stroke="#ffc766" stroke-width="7" opacity=".9"/>
+    <circle cx="560" cy="330" r="240" fill="url(#glow)"/>
+    <ellipse cx="512" cy="730" rx="360" ry="110" fill="url(#warm)"/>
+    <path d="M196 588C250 540 320 486 408 430" fill="none" stroke="#ffb03a" stroke-width="15" stroke-linecap="round" stroke-dasharray="1 38"/>
+    <path transform="translate(566 326) rotate(57) scale(11.8) translate(-16 -16)" fill="url(#body)" d="M16 2c1.2 0 2 1.6 2 3.5V12l11 7v2.6l-11-3.4V25l3.2 2.4V29.5L16 28l-5.2 1.5v-2.1L14 25v-6.8L3 21.6V19l11-7V5.5C14 3.6 14.8 2 16 2z"/>
+    <g>
+      <path d="M352 560v-52M334 526h36" stroke="#e8eef9" stroke-width="9" stroke-linecap="round"/>
+      <rect x="296" y="556" width="104" height="140" rx="12" fill="url(#hull)"/>
+      <rect x="280" y="572" width="136" height="42" rx="9" fill="#ffffff"/>
+      <path d="M296 593h104" stroke="#12264f" stroke-width="17" stroke-dasharray="17 12"/>
+      <path d="M318 644h60" stroke="#12264f" stroke-width="13" stroke-dasharray="13 10.500" opacity=".75"/>
+      <rect x="416" y="652" width="56" height="41" rx="5" fill="#3f97ff"/><path d="M430 661v23m14-23v23m14-23v23" stroke="#0a1530" stroke-opacity=".28" stroke-width="4"/><rect x="478" y="652" width="56" height="41" rx="5" fill="#2fcfa6"/><path d="M492 661v23m14-23v23m14-23v23" stroke="#0a1530" stroke-opacity=".28" stroke-width="4"/><rect x="540" y="652" width="56" height="41" rx="5" fill="#ffb03a"/><path d="M554 661v23m14-23v23m14-23v23" stroke="#0a1530" stroke-opacity=".28" stroke-width="4"/><rect x="602" y="652" width="56" height="41" rx="5" fill="#3f97ff"/><path d="M616 661v23m14-23v23m14-23v23" stroke="#0a1530" stroke-opacity=".28" stroke-width="4"/><rect x="664" y="652" width="56" height="41" rx="5" fill="#2fcfa6"/><path d="M678 661v23m14-23v23m14-23v23" stroke="#0a1530" stroke-opacity=".28" stroke-width="4"/><rect x="416" y="606" width="56" height="41" rx="5" fill="#ffb03a"/><path d="M430 615v23m14-23v23m14-23v23" stroke="#0a1530" stroke-opacity=".28" stroke-width="4"/><rect x="478" y="606" width="56" height="41" rx="5" fill="#3f97ff"/><path d="M492 615v23m14-23v23m14-23v23" stroke="#0a1530" stroke-opacity=".28" stroke-width="4"/><rect x="540" y="606" width="56" height="41" rx="5" fill="#2fcfa6"/><path d="M554 615v23m14-23v23m14-23v23" stroke="#0a1530" stroke-opacity=".28" stroke-width="4"/><rect x="602" y="606" width="56" height="41" rx="5" fill="#3f97ff"/><path d="M616 615v23m14-23v23m14-23v23" stroke="#0a1530" stroke-opacity=".28" stroke-width="4"/>
+      <path d="M232 694H818C806 748 776 792 738 812H290C258 794 238 748 232 694Z" fill="url(#hull)"/>
+      <path d="M237 724H808L801 742H241Z" fill="#ffb03a"/>
+    </g>
+    <path d="M100 794q43-34 86 0t86 0 86 0 86 0 86 0 86 0 86 0 86 0 86 0 86 0V940H100Z" fill="url(#sea)"/>
+    <path d="M100 794q43-34 86 0t86 0 86 0 86 0 86 0 86 0 86 0 86 0 86 0 86 0" fill="none" stroke="#8fd0ff" stroke-width="9"/>
+    <path d="M60 852q43-28 86 0t86 0 86 0 86 0 86 0 86 0 86 0 86 0 86 0 86 0" fill="none" stroke="#5fa8ea" stroke-width="7" opacity=".55"/>
   </g>
-  <path transform="rotate(45 512 512) translate(192 192) scale(20)" fill="#fff" d="M16 2c1.2 0 2 1.6 2 3.5V12l11 7v2.6l-11-3.4V25l3.2 2.4V29.5L16 28l-5.2 1.5v-2.1L14 25v-6.8L3 21.6V19l11-7V5.500C14 3.6 14.8 2 16 2z"/>
+  <rect x="103" y="103" width="818" height="818" rx="183" fill="none" stroke="#ffffff" stroke-opacity=".08" stroke-width="6"/>
 </svg>
