@@ -1,0 +1,145 @@
+ANTENNA LENGTHS FOR THE PLANE AND SHIP TRACKER
+==============================================
+
+QUICK ANSWER
+
+  Aircraft only          6.5 cm   (or 19.5 cm, see below)
+  Ships only              44 cm
+  Both, one antenna       47 cm   (46 cm for a thick rod)
+
+These are the length of EACH element, measured from where it meets
+the base. A dipole has two elements, so set both to this length.
+A single whip has one, and needs a metal surface under it.
+
+Always stand the antenna upright: aircraft and ships both transmit
+vertically.
+
+
+LENGTHS BY FREQUENCY
+
+  Use                                  MHz   Each element  Whole dipole
+  ---------------------------------------------------------------------
+  FM radio                              98      72.7 cm     145.4 cm
+  Aircraft voice (airband)             127      56.1 cm     112.2 cm
+  Aircraft text messages (ACARS)     131.5      54.2 cm     108.4 cm
+  Weather satellites                 137.5      51.8 cm     103.6 cm
+  2 m amateur band                     145      49.1 cm      98.3 cm
+  Marine voice (channel 16)          156.8      45.4 cm      90.9 cm
+  SHIPS (AIS)                          162      44.0 cm      88.0 cm
+  70 cm amateur, 433 MHz sensors     433.9      16.4 cm      32.8 cm
+  PMR446 walkie-talkies              446.1      16.0 cm      31.9 cm
+  868 MHz sensors                      868       8.2 cm      16.4 cm
+  AIRCRAFT (ADS-B)                    1090       6.5 cm      13.1 cm
+
+For any other frequency:
+
+  each element in cm = 7125 / frequency in MHz
+
+This is a quarter of a wavelength, less 5% because a real rod works
+as if it were slightly longer than it is. A few percent either way
+makes little difference: keep within about 3 mm at 1090 MHz, and 2 cm
+at 162 MHz.
+
+The app itself decodes only aircraft (1090) and ships (162). The rest
+are for use with other radio programs.
+
+
+ONE LENGTH FOR AIRCRAFT AND SHIPS: 47 CM
+
+At 162 MHz, 47 cm is close to the ideal quarter wave. At 1090 MHz it
+is about seven quarter waves, and odd numbers of quarter waves also
+match the receiver well. No other length up to 55 cm does both jobs
+so well.
+
+Calculated loss towards the horizon, compared with the right antenna
+for each (0 is no loss, -3 is half the power):
+
+  Each element     Aircraft      Ships
+  -------------------------------------
+     6.5 cm           0 dB      -38 dB    aircraft only
+    34.5 cm          -2 dB       -6 dB
+    44   cm          -3 dB        0 dB    ships only
+    45   cm          -2 dB        0 dB
+    46   cm          -1 dB        0 dB
+    47   cm        -0.4 dB     -0.3 dB    best for both
+    48   cm          -2 dB       -1 dB
+    49   cm          -7 dB       -1 dB
+    50   cm         -12 dB       -1 dB    too long for aircraft
+
+Set it carefully: going 2 cm too long costs far more than 2 cm too
+short. If in doubt, go shorter.
+
+The catch: at 47 cm the antenna has weak spots for aircraft. It is
+good near the horizon, but poor about 10 degrees up, which is where an
+airliner at 35,000 ft is when roughly 30 nautical miles away. Expect
+aircraft to fade at some distances and return. Ships are not affected.
+
+So 47 cm is for convenience, when you want to switch between the two
+without touching the antenna. It does not beat a 6.5 cm antenna for
+aircraft.
+
+
+OTHER COMBINATIONS
+
+  Ships and marine voice          45 cm    very little loss on either
+  Ships and aircraft voice        51 cm    about 2 dB lost on each,
+                                           and no good for ADS-B
+
+
+WHICH ANTENNA TO USE: BASE WITH THREE ANTENNAS
+
+For a base with RG58 cable and SMA plug, and three antennas:
+telescopic (up to 71 cm), 10.5 inch whip (433 MHz) and 4.5 inch whip
+(868 MHz).
+
+  Use                          Antenna          Set it to
+  ---------------------------------------------------------------------
+  Aircraft                     Telescopic       6.5 cm, or 19.5 cm if
+                                                it will not go so short
+  Ships                        Telescopic       44 cm
+  Aircraft and ships           Telescopic       47 cm (46 if thick)
+  433 MHz sensors              10.5 inch whip   Fixed
+  868 MHz sensors              4.5 inch whip    Fixed
+
+Measure the metal rod from the top of the base to the tip.
+
+19.5 cm for aircraft is about three quarters of a wavelength. It is as
+good as 6.5 cm for distant aircraft, or slightly better. Its weak spot
+is aircraft higher up, roughly 15 nautical miles away.
+
+The 4.5 inch (11.4 cm) whip is usable as a spare for aircraft. As a
+plain rod it loses about 7 dB, but a hidden coil may change that, so
+try it. It is far too short for ships.
+
+The 10.5 inch (26.7 cm) whip is a poor choice for both. It is close to
+a full wavelength for aircraft, which gives almost nothing towards the
+horizon, and it is too short for ships.
+
+Getting the most from the base:
+
+- Stand it on metal, ideally in the middle of a sheet. About 15 cm
+  across is enough for aircraft; ships need nearer 90 cm. A baking
+  tray, filing cabinet or metal shelf beats a wooden sill.
+- Keep the RG58 cable short. It loses roughly half a decibel per metre
+  for aircraft, and much less for ships. Put the dongle, or the
+  Raspberry Pi, near the antenna instead.
+
+
+BETTER THAN ONE LENGTH
+
+1. Two dongles, each with its own antenna: 6.5 cm and 44 cm. This is
+   the best choice, and the app then receives both at the same time.
+
+2. One dipole with two pairs of elements joined at the centre, 6.5 cm
+   and 44 cm, spread a few centimetres apart at the tips. Each pair
+   mostly works on its own frequency, so the weak spots above should
+   be much smaller.
+
+
+HOW SURE THESE FIGURES ARE
+
+They are calculated for thin, straight rods in the clear, not measured.
+Nearby walls, metal, the cable and the base all shift the best length a
+little. Use them as a starting point, then try 1 cm either way and
+compare how many aircraft and ships you hear. Height and a clear view
+matter more than the last centimetre.
