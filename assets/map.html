@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plane and Ship Tracker</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+  integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: flex; font: 14px/1.4 system-ui, sans-serif; color: #1b2733; }
+  aside { width: 300px; flex: none; display: flex; flex-direction: column; border-right: 1px solid #cfd6dd; background: #fff; }
+  header { padding: 12px 14px; border-bottom: 1px solid #cfd6dd; }
+  h1 { font-size: 16px; margin: 0; }
+  #status { color: #52606d; }
+  #status.lost { color: #b00020; font-weight: 600; }
+  #location { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .button { font: inherit; padding: 4px 10px; border: 1px solid #9aa5b1; border-radius: 4px; background: #fff; color: inherit; cursor: pointer; }
+  .button:hover { background: #f3f6f9; }
+  .button[aria-pressed=true] { background: #1a66c2; border-color: #1a66c2; color: #fff; }
+  #hint { margin-top: 6px; }
+  .placing, .placing .leaflet-interactive { cursor: crosshair !important; }
+  #list { flex: 1; overflow-y: auto; }
+  #list button { display: grid; grid-template-columns: 20px 1fr auto auto; gap: 8px; align-items: center; width: 100%;
+    padding: 7px 14px; border: 0; border-bottom: 1px solid #edf0f3; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+  #list button:hover { background: #f3f6f9; }
+  #list button:focus-visible { outline: 2px solid #1a66c2; outline-offset: -2px; }
+  #list button.selected { background: #dfeaf6; }
+  #list button.nofix { color: #6b7785; }
+  #list button.emergency b { color: #b00020; }
+  #list span { font-variant-numeric: tabular-nums; }
+  #list .kind svg { display: block; width: 20px; height: 20px; }
+  #list .nofix .kind { opacity: .4; }
+  #details { border-top: 1px solid #cfd6dd; padding: 12px 14px; max-height: 65%; overflow-y: auto; flex: none; }
+  #details p { margin: 6px 0 0; font-size: 12px; color: #52606d; }
+  #details p.warning { color: #8a4b00; }
+  #details a { color: #1a66c2; }
+  #details h2 { font-size: 15px; margin: 0 0 6px; }
+  #details dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 0; }
+  #details dt { color: #52606d; }
+  #details dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+  #filters { padding: 10px 14px; border-bottom: 1px solid #cfd6dd; }
+  #filters input, #filters select { font: inherit; width: 100%; min-width: 0; padding: 4px 7px; border: 1px solid #9aa5b1; border-radius: 4px; background: #fff; color: inherit; }
+  #filters summary { margin-top: 8px; cursor: pointer; color: #1a66c2; }
+  #filters .fields { display: grid; grid-template-columns: auto 1fr; gap: 5px 10px; align-items: center; margin-top: 8px; }
+  #filters .range { display: flex; gap: 6px; align-items: center; }
+  #filterResult { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; }
+  #filterResult[hidden] { display: none; }
+  #empty { padding: 14px; color: #52606d; }
+  main { flex: 1; min-width: 0; min-height: 0; position: relative; }
+  #map { position: absolute; inset: 0; }
+  /* The table covers the map rather than replacing it, so the map keeps its place. */
+  #table { position: absolute; inset: 0; z-index: 2000; overflow: auto; background: #fff; }
+  #table table { border-collapse: separate; border-spacing: 0; white-space: nowrap; font-size: 13px; }
+  #table th { position: sticky; top: 0; z-index: 1; padding: 0; background: #eef2f6; border-bottom: 1px solid #cfd6dd; text-align: left; }
+  #table th button { width: 100%; padding: 8px 10px; border: 0; background: none; font: inherit; font-weight: 600; color: inherit; text-align: inherit; cursor: pointer; }
+  #table th button:hover { background: #dfe6ee; }
+  #table td { padding: 6px 10px; border-bottom: 1px solid #edf0f3; background: #fff; }
+  #table .number { text-align: right; font-variant-numeric: tabular-nums; }
+  #table th:first-child, #table td:first-child { position: sticky; left: 0; border-right: 1px solid #cfd6dd; }
+  #table th:first-child { z-index: 2; }
+  #table td button { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: inherit; cursor: pointer; }
+  #table tbody tr { cursor: pointer; }
+  #table tr:hover td { background: #f3f6f9; }
+  #table tr.selected td { background: #dfeaf6; }
+  #table tr.stale td { color: #6b7785; }
+  #table tr.emergency td { color: #b00020; }
+  #table button:focus-visible { outline: 2px solid #1a66c2; outline-offset: -2px; }
+  #view { float: right; }
+  #mode { display: inline-flex; margin-bottom: 6px; }
+  #mode[hidden] { display: none; }
+  #mode .button { border-radius: 0; }
+  #mode .button:first-child { border-radius: 4px 0 0 4px; }
+  #mode .button { padding: 5px 8px; }
+  #mode .button:not(:first-child) { border-left: 0; }
+  #mode .button.last { border-radius: 0 4px 4px 0; }
+  #dongles { margin: 6px 0; color: #5a6570; font-size: 12px; overflow-wrap: anywhere; }
+  #dongles[hidden] { display: none; }
+  #swap { margin-top: 4px; }
+  .uncluttered .name.ship:not(.chosen) { display: none; }
+  .legend .keys { display: grid; grid-template-columns: auto auto; gap: 2px 12px; justify-content: start; }
+  .legend .keys span::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; background: var(--key); }
+  body.table #list, body.table #location { display: none; }
+  body.table #details { flex: 0 1 auto; max-height: none; border-top: 0; }
+  .plane { background: none; border: 0; }
+  .plane svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .plane.stale { opacity: .45; }
+  .plane.selected svg { filter: drop-shadow(0 0 4px #000); }
+  .leaflet-tooltip.name { padding: 0 4px; font-weight: 600; font-size: 11px; border: 0; box-shadow: 0 0 2px #0006; }
+  .leaflet-tooltip.name::before { display: none; }
+  .legend { background: #fff; padding: 6px 9px; border-radius: 4px; box-shadow: 0 0 3px #0006; font-size: 12px; }
+  .legend i { display: block; height: 8px; width: 180px; margin: 3px 0; border-radius: 2px; }
+  .legend div { display: flex; justify-content: space-between; }
+  @media (max-width: 700px) {
+    body { flex-direction: column-reverse; }
+    aside { width: auto; height: 42vh; border-right: 0; border-top: 1px solid #cfd6dd; }
+  }
+</style>
+</head>
+<body>
+<aside>
+  <header><button type="button" class="button" id="view">Show table</button><h1 id="title">Aircraft</h1><div id="mode" role="group" aria-label="What to receive" hidden><button type="button" class="button" value="aircraft">Aircraft</button><button type="button" class="button" value="ships">Ships</button><button type="button" class="button" value="both" hidden>Both</button></div><div id="status" role="status">Connecting…</div>
+    <div id="dongles" hidden><div></div><div></div><button type="button" class="button" id="swap" title="Use this if each dongle has the other one's antenna">Swap dongles</button></div>
+    <div id="location"><button type="button" class="button" id="place">Set my location</button> <button type="button" class="button" id="forget" hidden>Remove</button></div>
+    <div id="hint" role="status" hidden></div></header>
+  <form id="filters">
+    <input type="search" name="any" placeholder="Filter by anything" aria-label="Filter by anything" autocomplete="off">
+    <details><summary>More filters</summary><div class="fields"></div></details>
+    <div id="filterResult" hidden><span role="status"></span><button type="reset" class="button">Clear</button></div>
+  </form>
+  <div id="list"></div>
+  <section id="details" hidden></section>
+</aside>
+<main><div id="map"></div><div id="table" hidden></div></main>
+<script>
+const $ = id => document.getElementById(id);
+if (!window.L) {
+  $('status').textContent = 'The map library could not be loaded. Check your internet connection and reload.';
+  $('status').className = 'lost';
+}
+const map = L.map('map').setView([52, 0], 6);
+// Leaflet only notices window resizes, not changes to its own box.
+new ResizeObserver(() => map.invalidateSize()).observe($('map'));
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+}).addTo(map);
+L.control.scale({ position: 'bottomleft' }).addTo(map);
+
+const tracks = L.layerGroup().addTo(map);
+const receiver = L.layerGroup().addTo(map);
+let mode = 'aircraft'; // What is shown: 'aircraft', 'ships', or 'both' if there are two dongles.
+const isShip = a => a.what === 'ship';
+const layers = L.control.layers(null, { 'Tracks': tracks }, { collapsed: false }).addTo(map);
+
+// Altitude colours: orange at sea level through green and blue to purple at 40,000 ft.
+const hue = ft => 25 + 260 * Math.min(Math.max(ft, 0), 40000) / 40000;
+const altitudeColour = a => a.emergency ? '#d00020' : a.on_ground ? '#5a6570'
+  : a.altitude_ft == null ? '#5a6570' : `hsl(${hue(a.altitude_ft)} 85% 38%)`;
+// Ship colours follow the usual convention for tracking sites.
+const SHIP_GROUPS = {
+  cargo: { label: 'Cargo', colour: '#2e8b3d' },
+  tanker: { label: 'Tanker', colour: '#c62828' },
+  passenger: { label: 'Passenger', colour: '#1f4fbf' },
+  fishing: { label: 'Fishing', colour: '#d9682b' },
+  service: { label: 'Tug, pilot, service', colour: '#0b8a99' },
+  leisure: { label: 'Sailing, pleasure', colour: '#b0329e' },
+  fast: { label: 'High-speed', colour: '#a68a00' },
+  other: { label: 'Other or not known', colour: '#5a6570' },
+};
+function shipGroup(s) {
+  const t = s.type_code;
+  if (t >= 80 && t <= 89) return 'tanker';
+  if (t >= 70 && t <= 79) return 'cargo';
+  if (t >= 60 && t <= 69) return 'passenger';
+  if (t >= 40 && t <= 49) return 'fast';
+  if (t === 30) return 'fishing';
+  if (t === 36 || t === 37) return 'leisure';
+  if (t >= 31 && t <= 35 || t >= 50 && t <= 58) return 'service';
+  return 'other';
+}
+const colour = a => isShip(a)
+  ? (a.station === 'Distress beacon' ? '#d00020' : SHIP_GROUPS[shipGroup(a)].colour) : altitudeColour(a);
+
+const legend = L.control({ position: 'bottomright' });
+legend.onAdd = () => {
+  const el = L.DomUtil.create('div', 'legend');
+  if (mode !== 'ships') {
+    const stops = [0, 10000, 20000, 30000, 40000].map(ft => altitudeColour({ altitude_ft: ft }));
+    el.innerHTML = 'Altitude (ft)<i></i><div><span>0</span><span>20,000</span><span>40,000</span></div>';
+    el.querySelector('i').style.background = `linear-gradient(90deg, ${stops.join(',')})`;
+  }
+  if (mode !== 'aircraft') {
+    el.insertAdjacentHTML('beforeend', '<div class="keys">' + Object.values(SHIP_GROUPS).map(g => `<span style="--key:${g.colour}">${g.label}</span>`).join('') + '</div>');
+  }
+  return el;
+};
+
+// Icons are drawn nose-up in a 32x32 box, then turned to the aircraft's heading.
+const outlined = d => colour => `<path d="${d}" fill="${colour}" stroke="#fff" stroke-width="1.5"/>`;
+const crossed = (lines, d) => colour =>
+  `<path d="${lines}" stroke="#fff" stroke-width="4.5" stroke-linecap="round"/>` + outlined(d)(colour) +
+  `<path d="${lines}" stroke="${colour}" stroke-width="2" stroke-linecap="round"/>`;
+const AEROPLANE = outlined('M16 2c1.2 0 2 1.6 2 3.5V12l11 7v2.6l-11-3.4V25l3.2 2.4V29.5L16 28l-5.2 1.5v-2.1L14 25v-6.8L3 21.6V19l11-7V5.5C14 3.6 14.8 2 16 2z');
+const BALLOON = outlined('M16 3a9 9 0 0 1 9 9c0 5-4 8.5-6.5 11h-5C11 20.5 7 17 7 12a9 9 0 0 1 9-9zM13 25h6v4h-6z');
+const VEHICLE = outlined('M10 6h12v20H10z');
+const KINDS = {
+  light: { label: 'Light aeroplane', draw: outlined('M16 3c1 0 1.7 1 1.7 2.5V10H30v4.5L17.7 16l-.5 8.5 4.3 1.2V28h-11v-2.3l4.3-1.2-.5-8.5L2 14.5V10h12.3V5.5C14.3 4 15 3 16 3z') },
+  small: { label: 'Small aeroplane', draw: AEROPLANE, size: 26 },
+  large: { label: 'Large aeroplane', draw: AEROPLANE },
+  heavy: { label: 'Heavy aeroplane', draw: AEROPLANE, size: 38 },
+  fast: { label: 'High-performance aircraft', draw: outlined('M16 2l2.5 9L28 22v3l-8-1.5V28l-4-1.5L12 28v-4.5L4 25v-3l9.5-11z') },
+  helicopter: { label: 'Helicopter', draw: crossed('M6 4l20 20M26 4L6 24', 'M16 7c3 0 4.5 2.8 4.5 6.5S19 20 17.3 21v6H20v2.5h-8V27h2.7v-6c-1.7-1-3.2-3.8-3.2-7.5S13 7 16 7z') },
+  glider: { label: 'Glider', draw: outlined('M16 5c.8 0 1.3 1 1.3 2.5V12l14.2 1v2l-14.2.8L16.9 25H20v2.5h-8V25h3.1l-.4-9.2L.5 15v-2l14.2-1V7.5C14.7 6 15.2 5 16 5z') },
+  balloon: { label: 'Balloon or airship', draw: BALLOON, upright: true },
+  parachute: { label: 'Parachutist', draw: BALLOON, upright: true },
+  microlight: { label: 'Microlight', draw: outlined('M16 5l14 10v3l-12-3v9h-4v-9L2 18v-3z') },
+  drone: { label: 'Drone', draw: crossed('M7 7l18 18M25 7L7 25', 'M12 12h8v8h-8z') },
+  emergencyVehicle: { label: 'Emergency vehicle', draw: VEHICLE, upright: true },
+  vehicle: { label: 'Ground vehicle', draw: VEHICLE, upright: true },
+  obstacle: { label: 'Obstacle', draw: VEHICLE, upright: true },
+};
+const HULL = outlined('M16 2c4 4 6 8 6 12v15H10V14c0-4 2-8 6-12z');
+const DIAMOND = outlined('M16 6l10 10-10 10L6 16z');
+const SHIP_SHAPES = {
+  'Ship': { draw: HULL, size: 24 },
+  'Auxiliary craft': { draw: HULL, size: 18 },
+  'Navigation mark': { draw: DIAMOND, size: 20, upright: true },
+  'Coast station': { draw: outlined('M16 5l11 21H5z'), size: 22, upright: true },
+  'Rescue aircraft': { draw: AEROPLANE },
+  'Distress beacon': { draw: DIAMOND, size: 32, upright: true },
+};
+const shapeOf = a => isShip(a) ? SHIP_SHAPES[a.station] : KINDS[kindOf(a)] || KINDS.large;
+// Ships often send no heading; their course means nothing when they are not moving.
+const direction = a => a.heading ?? (isShip(a) && a.speed_kt >= 0.5 ? a.course : null);
+
+// What the aircraft says it is (ADS-B emitter category).
+const CATEGORIES = {
+  A1: 'light', A2: 'small', A3: 'large', A4: 'large', A5: 'heavy', A6: 'fast', A7: 'helicopter',
+  B1: 'glider', B2: 'balloon', B3: 'parachute', B4: 'microlight', B6: 'drone',
+  C1: 'emergencyVehicle', C2: 'vehicle', C3: 'obstacle', C4: 'obstacle', C5: 'obstacle',
+};
+// Common ICAO type codes, for aircraft that send no category. Not exhaustive.
+const TYPE_CODES = [
+  ['helicopter', /^(R22|R44|R66|EC20|EC25|EC30|EC35|EC45|EC55|EC75|AS32|AS3B|AS50|AS55|AS65|A109|A119|A129|A139|A149|A169|A189|B06|B06T|B47G|B105|B212|B222|B230|B407|B412|B427|B429|B430|B505|S61|S76|S92|H47|H53|H60|H64|H269|H500|EH10|EN28|EN48|EXPL|G2CA|GAZL|LYNX|MD52|MD60|NH90|PUMA|TIGR|UH1|ALO2|ALO3|GYRO)$/],
+  ['glider', /^(GLID|DISC|DUOD|JANU|NIMB|VENT|LS[0-9]{1,2})$/],
+  ['balloon', /^(BALL|SHIP)$/],
+  ['microlight', /^(ULAC|C42|EV97)$/],
+  ['light', /^(C1[5-9][0-9]|C20[5-7]|C210|P28.|P32.|PA[1-4][0-9]|SR2[02]|S22T|DA20|DA40|DA42|DA62|DR40|RV[0-9]+|BE3[356]|M20.|TB[12]0|TOBA|TRIN|AA5|G115|T67|DHC1|DH82|SPIT)$/],
+  ['heavy', /^(A3[3-8][0-9A-Z]|B7[4678][0-9A-Z]|MD11|A124|C17)$/],
+  ['large', /^(A19N|A2[01]N|A31[0-9]|A32[01]|B37M|B38M|B39M|B73[0-9]|B75[23]|BCS[13]|E1[79]0|E75[LS]|E29[05]|AT[47][0-9]|DH8D)$/],
+];
+const planes = new Map(); // id -> { marker, trail, line, icon }
+let selected = null, framed = false;
+let latest = [], visible = []; // All aircraft, and those that pass the filters.
+
+const CIRCLE = colour => `<circle cx="16" cy="16" r="7" fill="${colour}" stroke="#fff" stroke-width="1.5"/>`;
+
+/** Key into KINDS, or null. A recognised model beats the category, which is sometimes set wrongly. */
+function kindOf(a) {
+  const type = airframes.get(a.id)?.typeCode;
+  const byType = type && TYPE_CODES.find(([, pattern]) => pattern.test(type));
+  return byType ? byType[0] : CATEGORIES[a.category] || null;
+}
+
+const name = a => (isShip(a) ? a.name : a.callsign) || a.id;
+const staleAfter = a => isShip(a) ? 400 : 15; // Seconds; moored ships report every few minutes.
+const number = v => Math.round(v).toLocaleString('en-GB');
+const altitude = a => a.on_ground ? 'ground' : a.altitude_ft == null ? '–' : number(a.altitude_ft) + ' ft';
+
+function select(id, pan) {
+  selected = selected === id && !pan ? null : id;
+  const p = planes.get(id);
+  if (pan && p) map.panTo(p.marker.getLatLng());
+  render();
+}
+map.on('click', e => {
+  if (placing) return place(e.latlng);
+  selected = null;
+  render();
+});
+
+// Receiver location: click "Set my location", then the map.
+let placing = false, shownReceiver = null;
+function setPlacing(on, message = '') {
+  placing = on;
+  $('map').classList.toggle('placing', on);
+  $('place').setAttribute('aria-pressed', on);
+  $('hint').textContent = on ? 'Click the map where your antenna is, or press Esc to cancel.' : message;
+  $('hint').hidden = !$('hint').textContent;
+}
+async function saveReceiver(value) {
+  try {
+    await send('/api/receiver', value);
+    setPlacing(false);
+    receiver.addTo(map); // Show it even if it was switched off.
+    drawReceiver(value && [value.lat, value.lon]);
+  } catch (e) {
+    setPlacing(false, 'Your location was not saved: ' + e.message);
+  }
+}
+function place(latlng) {
+  const p = latlng.wrap();
+  saveReceiver({ lat: p.lat, lon: p.lng });
+}
+$('place').onclick = () => setPlacing(!placing);
+$('forget').onclick = () => saveReceiver(null);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && placing) setPlacing(false); });
+
+function drawReceiver(at) {
+  if (String(at) === String(shownReceiver)) return;
+  shownReceiver = at;
+  receiver.clearLayers();
+  layers.removeLayer(receiver);
+  $('place').textContent = at ? 'Move my location' : 'Set my location';
+  $('forget').hidden = !at;
+  if (!at) return;
+  for (const nm of mode === 'ships' ? [10, 20, 30] : [50, 100, 150]) {
+    L.circle(at, { radius: nm * 1852, color: '#333', weight: 1, opacity: .5, fill: false, interactive: false }).addTo(receiver);
+  }
+  L.circleMarker(at, { radius: 7, color: '#fff', weight: 2, fillColor: '#111', fillOpacity: 1 })
+    .bindTooltip('My receiver').addTo(receiver);
+  layers.addOverlay(receiver, 'My location and range rings');
+}
+
+function drawPlane(a, show) {
+  let p = planes.get(a.id);
+  if (!p) {
+    p = { trail: [], icon: '' };
+    p.line = L.polyline([], { weight: 2, opacity: .7, interactive: false });
+    p.marker = L.marker(a.position, { icon: L.divIcon(), title: a.id })
+      .bindTooltip('', { permanent: true, direction: 'right', offset: [14, 0], className: isShip(a) ? 'name ship' : 'name' })
+      .on('click', e => { L.DomEvent.stop(e); placing ? place(map.mouseEventToLatLng(e.originalEvent)) : select(a.id); });
+    planes.set(a.id, p);
+  }
+  const last = p.trail[p.trail.length - 1];
+  if (!last || last[0] !== a.position[0] || last[1] !== a.position[1]) {
+    p.trail.push(a.position);
+    p.line.setLatLngs(p.trail);
+    p.marker.setLatLng(a.position);
+  }
+  // Filtered-out aircraft stay up to date, so their tracks are complete when shown again.
+  if (p.shown !== show) {
+    p.shown = show;
+    if (show) { p.marker.addTo(map); tracks.addLayer(p.line); } else { p.marker.remove(); tracks.removeLayer(p.line); }
+  }
+  const isSelected = selected === a.id;
+  p.line.setStyle({ color: colour(a), weight: isSelected ? 4 : 2 });
+  p.marker.setTooltipContent(name(a));
+  p.marker.setZIndexOffset(isSelected ? 1000 : 0);
+  p.marker.getElement()?.setAttribute('title', name(a));
+  p.marker.getTooltip().getElement()?.classList.toggle('chosen', isSelected);
+  const classes = 'plane' + (a.position_age > staleAfter(a) ? ' stale' : '') + (isSelected ? ' selected' : '');
+  const kind = shapeOf(a), size = kind.size || 30, heading = direction(a);
+  // Without a heading, a circle avoids suggesting a direction.
+  const shape = kind.upright ? kind.draw(colour(a)) : heading == null ? CIRCLE(colour(a)) :
+    `<g transform="rotate(${Math.round(heading)} 16 16)">${kind.draw(colour(a))}</g>`;
+  const html = `<svg viewBox="0 0 32 32">${shape}</svg>`;
+  // Replacing the icon discards its element, so only do it when something changed.
+  if (p.icon !== classes + html) {
+    p.icon = classes + html;
+    p.marker.setIcon(L.divIcon({ className: classes, html, iconSize: [size, size] }));
+  }
+}
+
+function element(tag, props, ...children) {
+  const el = Object.assign(document.createElement(tag), props);
+  el.append(...children);
+  return el;
+}
+
+const rows = new Map(); // Rows are reused so clicks and keyboard focus survive updates.
+function drawList() {
+  const sorted = [...visible].sort((a, b) =>
+    (a.position == null) - (b.position == null) || name(a).localeCompare(name(b)));
+  for (const [id, row] of rows) {
+    if (!visible.some(a => a.id === id)) { row.remove(); rows.delete(id); }
+  }
+  sorted.forEach((a, i) => {
+    let row = rows.get(a.id);
+    if (!row) {
+      row = element('button', { type: 'button', onclick: () => select(a.id, true) },
+        element('i', { className: 'kind' }), element('b'), element('span'), element('span'));
+      rows.set(a.id, row);
+    }
+    row.className = [a.position ? '' : 'nofix', a.emergency ? 'emergency' : '', selected === a.id ? 'selected' : ''].join(' ');
+    const label = isShip(a) ? a.type || a.station : KINDS[kindOf(a)]?.label;
+    row.title = (label || 'Kind not known') + (a.position ? '' : ', no position received yet');
+    const [icon, title, middle, speed] = row.children;
+    const svg = `<svg viewBox="0 0 32 32">${shapeOf(a).draw(colour(a))}</svg>`;
+    if (row.icon !== svg) { row.icon = svg; icon.innerHTML = svg; }
+    title.textContent = name(a);
+    middle.textContent = isShip(a) ? '' : altitude(a);
+    speed.textContent = a.speed_kt == null ? '–' : (isShip(a) ? a.speed_kt.toFixed(1) : number(a.speed_kt)) + ' kt';
+    if ($('list').children[i] !== row) $('list').insertBefore(row, $('list').children[i] || null);
+  });
+  $('empty')?.remove();
+  if (visible.length) return;
+  const things = mode === 'both' ? 'aircraft or ships' : mode;
+  const antenna = { aircraft: 'This needs an antenna for 1090 MHz.', ships: 'This needs an antenna for 162 MHz.', both: 'Each needs its own antenna.' };
+  const nothing = latest.length ? `No ${things} match the filters.` : `No ${things} heard yet. ${antenna[mode]}`;
+  $('list').append(element('div', { id: 'empty', textContent: nothing }));
+}
+
+// Routes and aircraft details come from adsbdb.com.
+// Each cache maps a key to { state: 'loading' | 'found' | 'none' | 'failed', ... }.
+const routes = new Map(), airframes = new Map();
+const RETRY_MS = 30000;
+
+// Kept until the tab is closed, so reloading does not repeat every lookup.
+try {
+  const [savedRoutes, savedAirframes] = JSON.parse(sessionStorage.getItem('lookups') || '[[],[]]');
+  savedRoutes.forEach(([k, v]) => routes.set(k, v));
+  savedAirframes.forEach(([k, v]) => airframes.set(k, v));
+} catch { /* Storage is unavailable or damaged: start afresh. */ }
+function saveLookups() {
+  const settled = cache => [...cache].filter(([, v]) => v.state === 'found' || v.state === 'none');
+  try { sessionStorage.setItem('lookups', JSON.stringify([settled(routes), settled(airframes)])); } catch { /* Not essential. */ }
+}
+
+function lookUp(cache, key, path, convert) {
+  const known = cache.get(key);
+  if (known && !(known.state === 'failed' && Date.now() - known.at > RETRY_MS)) return known;
+  const loading = { state: 'loading' };
+  cache.set(key, loading);
+  request(path, convert).then(result => { cache.set(key, result); saveLookups(); render(); });
+  return loading;
+}
+
+async function request(path, convert) {
+  try {
+    const r = await fetch('https://api.adsbdb.com/v0/' + path, { signal: AbortSignal.timeout(8000) });
+    if (r.status === 404) return { state: 'none' };
+    if (!r.ok) throw new Error(r.status);
+    return { state: 'found', ...convert((await r.json()).response) };
+  } catch {
+    return { state: 'failed', at: Date.now() };
+  }
+}
+
+// Airline callsigns are three letters then a number; others have no scheduled route.
+const isAirline = callsign => /^[A-Z]{3}[0-9][A-Z0-9]*$/.test(callsign || '');
+
+function routeFor(callsign) {
+  if (!isAirline(callsign)) return { state: 'none' };
+  return lookUp(routes, callsign, 'callsign/' + callsign, ({ flightroute: f }) => ({
+    // Codes like FR34VE are just the callsign respelled, not a number passengers would know.
+    flight: /^[A-Z0-9]{2}[0-9]+$/.test(f.callsign_iata || '') ? f.callsign_iata : null,
+    airline: f.airline?.name,
+    stops: [f.origin, f.midpoint, f.destination].filter(Boolean),
+  }));
+}
+
+function airframeFor(icao) {
+  return lookUp(airframes, icao, 'aircraft/' + icao, ({ aircraft: f }) => ({
+    model: [f.manufacturer, f.type].filter(Boolean).join(' '),
+    typeCode: f.icao_type,
+    registration: f.registration,
+    owner: f.registered_owner,
+  }));
+}
+
+// What is known so far, without starting a lookup.
+const routeOf = a => routes.get(a.callsign) || { state: isAirline(a.callsign) ? 'loading' : 'none' };
+const airframeOf = a => airframes.get(a.id) || { state: 'loading' };
+
+// Everything is looked up in the background so that it can be filtered and listed: one
+// request a second, pausing after a failure, to go easy on a free service.
+setInterval(() => {
+  if (document.hidden) return;
+  const results = [...routes.values(), ...airframes.values()];
+  if (results.some(v => v.state === 'failed' && Date.now() - v.at < RETRY_MS)) return;
+  const due = known => !known || known.state === 'failed';
+  const heard = latest.filter(a => !isShip(a));
+  const plane = heard.find(a => due(airframes.get(a.id)));
+  const flight = heard.find(a => isAirline(a.callsign) && due(routes.get(a.callsign)));
+  if (flight) routeFor(flight.callsign);
+  else if (plane) airframeFor(plane.id);
+}, 1000);
+
+/** Whether a position is roughly on the way between any two consecutive stops. */
+function onRoute(position, stops) {
+  const at = L.latLng(position), points = stops.map(s => L.latLng(s.latitude, s.longitude));
+  return points.slice(1).some((to, i) =>
+    points[i].distanceTo(at) + at.distanceTo(to) < points[i].distanceTo(to) * 1.25 + 150000);
+}
+
+const MISSING = { loading: 'looking up…', none: 'not known', failed: 'lookup unavailable' };
+
+const airport = s => `${s.municipality || s.name} (${s.iata_code || s.icao_code})`;
+
+// ---- Every piece of data: how to show it, sort by it and search it ----
+const origin = a => routeOf(a).stops?.[0], destination = a => routeOf(a).stops?.at(-1);
+const airportWords = s => s && [airport(s), s.name, s.icao_code, s.country_name].join(' ');
+const field = (label, value, options = {}) => ({ label, value, text: v => v, words: value, ...options });
+const numeric = (label, value, text) => field(label, value, { text, number: true });
+const AIRCRAFT_FIELDS = {
+  callsign: field('Callsign', a => a.callsign),
+  flight: field('Flight', a => routeOf(a).flight, { source: routeOf }),
+  airline: field('Airline', a => routeOf(a).airline, { source: routeOf }),
+  origin: field('Origin', a => origin(a) && airport(origin(a)), { source: routeOf, words: a => airportWords(origin(a)) }),
+  destination: field('Destination', a => destination(a) && airport(destination(a)), { source: routeOf, words: a => airportWords(destination(a)) }),
+  model: field('Aircraft type', a => airframeOf(a).model, { source: airframeOf, words: a => [airframeOf(a).model, airframeOf(a).typeCode].join(' ') }),
+  kind: field('Kind', a => KINDS[kindOf(a)]?.label),
+  registration: field('Registration', a => airframeOf(a).registration, { source: airframeOf }),
+  owner: field('Owner', a => airframeOf(a).owner, { source: airframeOf }),
+  icao: field('ICAO', a => a.id),
+  squawk: field('Squawk', a => a.squawk),
+  altitude: numeric('Altitude ft', a => a.on_ground ? 0 : a.altitude_ft, (v, a) => a.on_ground ? 'ground' : number(v)),
+  climb: numeric('Climb ft/min', a => a.vertical_fpm, v => number(v)),
+  speed: numeric('Speed kt', a => a.speed_kt, (v, a) => number(v) + (a.airspeed ? ' (air)' : '')),
+  heading: numeric('Track', a => a.heading, v => Math.round(v) + '°'),
+  latitude: numeric('Latitude', a => a.position?.[0], v => v.toFixed(4)),
+  longitude: numeric('Longitude', a => a.position?.[1], v => v.toFixed(4)),
+  distance: numeric('Distance nm', a => a.distance_nm, v => v.toFixed(1)),
+  signal: numeric('Signal dB', a => a.rssi_dbfs, v => v.toFixed(1)),
+  messages: numeric('Messages', a => a.messages, v => number(v)),
+  age: numeric('Last heard', a => a.age, v => Math.round(v) + ' s'),
+};
+const metres = v => v + ' m';
+const SHIP_FIELDS = {
+  name: field('Name', s => s.name),
+  type: field('Type', s => s.type),
+  station: field('Station', s => s.station),
+  status: field('Status', s => s.status),
+  destination: field('Destination', s => s.destination),
+  eta: field('ETA', s => s.eta),
+  callsign: field('Callsign', s => s.callsign),
+  mmsi: field('MMSI', s => s.id),
+  imo: field('IMO', s => s.imo && String(s.imo)),
+  speed: numeric('Speed kt', s => s.speed_kt, v => v.toFixed(1)),
+  course: numeric('Course', s => s.course, v => Math.round(v) + '°'),
+  heading: numeric('Heading', s => s.heading, v => Math.round(v) + '°'),
+  length: numeric('Length', s => s.length_m, metres),
+  width: numeric('Width', s => s.width_m, metres),
+  draught: numeric('Draught', s => s.draught_m, metres),
+  latitude: AIRCRAFT_FIELDS.latitude,
+  longitude: AIRCRAFT_FIELDS.longitude,
+  distance: AIRCRAFT_FIELDS.distance,
+  signal: AIRCRAFT_FIELDS.signal,
+  messages: AIRCRAFT_FIELDS.messages,
+  age: AIRCRAFT_FIELDS.age,
+};
+const fieldsOf = a => isShip(a) ? SHIP_FIELDS : AIRCRAFT_FIELDS;
+// Shows whichever field each kind uses.
+const either = (label, aircraft, ship) => field(label, a => (isShip(a) ? ship : aircraft).value(a), {
+  words: a => (isShip(a) ? ship : aircraft).words(a),
+  source: a => isShip(a) ? { state: 'found' } : aircraft.source?.(a) || { state: 'found' },
+});
+const BOTH_FIELDS = {
+  name: field('Name or callsign', name),
+  what: field('Aircraft or ship', a => isShip(a) ? 'Ship' : 'Aircraft'),
+  type: either('Type', AIRCRAFT_FIELDS.model, SHIP_FIELDS.type),
+  origin: either('Origin', AIRCRAFT_FIELDS.origin, field('', () => null)),
+  destination: either('Destination', AIRCRAFT_FIELDS.destination, SHIP_FIELDS.destination),
+  altitude: AIRCRAFT_FIELDS.altitude,
+  speed: numeric('Speed kt', a => a.speed_kt, (v, a) => fieldsOf(a).speed.text(v, a)),
+  course: numeric('Course', a => isShip(a) ? a.course : a.heading, v => Math.round(v) + '°'),
+  latitude: AIRCRAFT_FIELDS.latitude,
+  longitude: AIRCRAFT_FIELDS.longitude,
+  distance: AIRCRAFT_FIELDS.distance,
+  signal: AIRCRAFT_FIELDS.signal,
+  messages: AIRCRAFT_FIELDS.messages,
+  age: AIRCRAFT_FIELDS.age,
+};
+let FIELDS; // The set for the current mode.
+const known = v => v != null && v !== '';
+
+// ---- Filters ----
+// `choices` makes a menu, `suggest` offers values being received, `range` is a from-to pair.
+const FILTERS = {
+  aircraft: {
+    keys: ['callsign', 'airline', 'origin', 'destination', 'model', 'kind', 'registration', 'owner', 'squawk'],
+    choices: { kind: [...new Set(Object.values(KINDS).map(k => k.label))] },
+    suggest: ['airline', 'origin', 'destination', 'model', 'owner'],
+    range: { key: 'altitude', label: 'Altitude ft', step: 500 },
+  },
+  ships: {
+    keys: ['name', 'type', 'status', 'destination', 'callsign', 'mmsi', 'station'],
+    choices: { station: Object.keys(SHIP_SHAPES) },
+    suggest: ['name', 'type', 'status', 'destination'],
+    range: { key: 'speed', label: 'Speed kt', step: 1 },
+  },
+  both: {
+    keys: ['name', 'what', 'type', 'origin', 'destination'],
+    choices: { what: ['Aircraft', 'Ship'] },
+    suggest: ['type', 'origin', 'destination'],
+    range: { key: 'distance', label: 'Distance nm', step: 1 },
+  },
+};
+const form = $('filters');
+function buildFilters() {
+  form.reset();
+  const { keys, choices, suggest, range } = FILTERS[mode];
+  const fields = form.querySelector('.fields');
+  fields.replaceChildren();
+  for (const key of keys) {
+    const id = 'filter-' + key;
+    const input = choices[key]
+      ? element('select', { id, name: key }, element('option', { value: '', textContent: 'Any' }),
+          ...choices[key].map(k => element('option', { value: k, textContent: k })))
+      : element('input', { id, name: key, type: 'text', autocomplete: 'off' });
+    fields.append(element('label', { htmlFor: id, textContent: FIELDS[key].label }), input);
+    if (suggest.includes(key)) {
+      input.setAttribute('list', id + '-list');
+      input.after(element('datalist', { id: id + '-list' }));
+    }
+  }
+  const limit = (name, text) => element('input', { name, type: 'number', step: range.step, placeholder: text, ariaLabel: `${range.label} ${text.toLowerCase()}` });
+  fields.append(element('span', { textContent: range.label }),
+    element('span', { className: 'range' }, limit('rangeMin', 'From'), limit('rangeMax', 'To')));
+}
+form.oninput = render;
+form.onsubmit = e => e.preventDefault();
+form.onreset = () => setTimeout(render); // The fields are only cleared after this event.
+
+const wanted = name => form.elements[name].value.trim().toLowerCase();
+const contains = (key, a, text, fields = FIELDS) => String(fields[key].words(a) ?? '').toLowerCase().includes(text);
+
+function applyFilters() {
+  const any = wanted('any'), min = wanted('rangeMin'), max = wanted('rangeMax');
+  const { keys, choices, range } = FILTERS[mode];
+  const active = keys.map(key => [key, wanted(key)]).filter(([, text]) => text);
+  // Everything about each item can be searched, even if the current table has no column for it.
+  const mentions = (a, word) => Object.entries(fieldsOf(a)).some(([key, f]) => !f.number && contains(key, a, word, fieldsOf(a)));
+  const measure = FIELDS[range.key].value;
+  visible = latest.filter(a =>
+    active.every(([key, text]) => choices[key] ? (FIELDS[key].value(a) || '').toLowerCase() === text : contains(key, a, text)) &&
+    any.split(/\s+/).every(word => mentions(a, word)) &&
+    (!min || known(measure(a)) && measure(a) >= +min) && (!max || known(measure(a)) && measure(a) <= +max));
+
+  const filtering = any || min || max || active.length;
+  $('filterResult').hidden = !filtering;
+  // Say when a missing match may only be waiting for its details.
+  const sources = any ? [routeOf, airframeOf] : active.map(([key]) => FIELDS[key].source).filter(Boolean);
+  const waiting = latest.filter(a => !isShip(a) && !visible.includes(a) && sources.some(source => source(a).state === 'loading')).length;
+  const result = `${visible.length} of ${latest.length} match` + (waiting ? `, ${waiting} being looked up` : '');
+  const status = $('filterResult').firstElementChild;
+  if (status.textContent !== result) status.textContent = result;
+
+  for (const list of form.querySelectorAll('datalist')) {
+    const key = list.id.slice('filter-'.length, -'-list'.length);
+    const values = [...new Set(latest.map(FIELDS[key].value).filter(known))].sort();
+    if (list.values !== values.join('|')) {
+      list.values = values.join('|');
+      list.replaceChildren(...values.map(value => element('option', { value })));
+    }
+  }
+}
+
+// ---- Table view ----
+let tableShown = false, sortKey, sortDown = false, headings = [];
+const tableRows = new Map();
+const tableHead = element('tr'), tableBody = element('tbody');
+$('table').append(element('table', {}, element('thead', {}, tableHead), tableBody));
+
+function buildTable() {
+  sortKey = Object.keys(FIELDS)[0];
+  sortDown = false;
+  headings = Object.entries(FIELDS).map(([key, f]) => {
+    const th = element('th', { scope: 'col', className: f.number ? 'number' : '' }, element('button', { type: 'button', onclick: () => {
+      sortDown = sortKey === key && !sortDown;
+      sortKey = key;
+      render();
+    } }));
+    return [key, th];
+  });
+  tableHead.replaceChildren(...headings.map(h => h[1]));
+  tableRows.clear();
+  tableBody.replaceChildren();
+}
+
+$('view').onclick = () => {
+  tableShown = !tableShown;
+  $('table').hidden = !tableShown;
+  document.body.classList.toggle('table', tableShown);
+  $('view').textContent = tableShown ? 'Show map' : 'Show table';
+  if (tableShown) setPlacing(false);
+  const p = planes.get(selected);
+  if (!tableShown && p) map.panTo(p.marker.getLatLng());
+  render();
+};
+
+function compare(a, b) {
+  const [x, y] = [a, b].map(FIELDS[sortKey].value);
+  if (!known(x) || !known(y)) return known(y) - known(x); // Unknowns last, either way up.
+  const order = FIELDS[sortKey].number ? x - y : x.localeCompare(y);
+  return sortDown ? -order : order;
+}
+
+function drawTable() {
+  if (!tableShown) return;
+  for (const [key, th] of headings) {
+    const sorted = key === sortKey;
+    th.ariaSort = sorted ? (sortDown ? 'descending' : 'ascending') : 'none';
+    th.firstChild.textContent = FIELDS[key].label + (sorted ? (sortDown ? ' ▼' : ' ▲') : '');
+  }
+  for (const [id, row] of tableRows) {
+    if (!visible.some(a => a.id === id)) { row.remove(); tableRows.delete(id); }
+  }
+  [...visible].sort((a, b) => compare(a, b) || a.id.localeCompare(b.id)).forEach((a, i) => {
+    let row = tableRows.get(a.id);
+    if (!row) {
+      row = element('tr', { onclick: () => select(a.id) }, ...Object.values(FIELDS).map((f, n) =>
+        element('td', { className: f.number ? 'number' : '' }, ...(n ? [] : [element('button', { type: 'button' })]))));
+      tableRows.set(a.id, row);
+    }
+    row.className = [selected === a.id ? 'selected' : '', a.age > staleAfter(a) ? 'stale' : '', a.emergency ? 'emergency' : ''].join(' ');
+    Object.values(FIELDS).forEach((f, n) => {
+      const value = f.value(a);
+      // Without a callsign or name yet, they go by their number, as elsewhere.
+      const text = n === 0 ? name(a) : known(value) ? f.text(value, a) : f.source?.(a).state === 'loading' ? '…' : '–';
+      const cell = n ? row.children[n] : row.children[0].firstChild;
+      if (cell.textContent !== text) cell.textContent = text; // Leaves any text selection alone.
+    });
+    if (tableBody.children[i] !== row) tableBody.insertBefore(row, tableBody.children[i] || null);
+  });
+}
+
+function routeFacts(route) {
+  if (route.state !== 'found') {
+    const text = MISSING[route.state];
+    return [['Flight number', text], ['Origin', text], ['Destination', text]];
+  }
+  const [origin, ...rest] = route.stops, destination = rest.pop();
+  return [
+    ['Airline', route.airline],
+    ['Flight number', route.flight || 'not known'],
+    ['Origin', airport(origin)],
+    ['Via', rest.length ? airport(rest[0]) : null],
+    ['Destination', airport(destination)],
+  ];
+}
+
+function airframeFacts(a, airframe) {
+  const missing = MISSING[airframe.state] || 'not known';
+  return [
+    ['Aircraft', airframe.model || missing],
+    ['Kind', KINDS[kindOf(a)]?.label || 'not known'],
+    ['Registration', airframe.registration || missing],
+    ['Owner', airframe.owner || missing],
+  ];
+}
+
+function showFacts(a, facts) {
+  $('details').replaceChildren(
+    element('h2', { textContent: name(a) }),
+    element('dl', {}, ...facts.flatMap(([k, v]) => [element('dt', { textContent: k }), element('dd', { textContent: v })])));
+}
+
+function drawDetails() {
+  const a = visible.find(x => x.id === selected);
+  $('details').hidden = !a;
+  if (!a) return;
+  if (isShip(a)) {
+    const shown = Object.values(SHIP_FIELDS).slice(1).map(f => [f.label, f.value(a), f])
+      .filter(([, value]) => known(value)).map(([label, value, f]) => [label, f.text(value, a)]);
+    showFacts(a, shown);
+    if (!a.name) $('details').append(element('p', { textContent: 'Ships send their name, type and destination every six minutes.' }));
+    return;
+  }
+  const route = routeFor(a.callsign), airframe = airframeFor(a.id);
+  const facts = [
+    ...routeFacts(route),
+    ...airframeFacts(a, airframe),
+    ['ICAO address', a.id],
+    ['Squawk', (a.squawk || '–') + (a.emergency ? ' (emergency)' : '')],
+    ['Altitude', altitude(a)],
+    ['Climb', a.vertical_fpm == null ? '–' : number(a.vertical_fpm) + ' ft/min'],
+    [a.airspeed ? 'Airspeed' : 'Ground speed', a.speed_kt == null ? '–' : number(a.speed_kt) + ' kt'],
+    [a.airspeed ? 'Heading' : 'Track', a.heading == null ? '–' : Math.round(a.heading) + '°'],
+    ['Position', a.position ? a.position.map(v => v.toFixed(4)).join(', ') : 'not received yet'],
+    ['Distance', a.distance_nm == null ? null : a.distance_nm.toFixed(1) + ' nm'],
+    ['Signal', a.rssi_dbfs.toFixed(1) + ' dB'],
+    ['Last heard', Math.round(a.age) + ' s ago'],
+  ].filter(f => f[1] != null);
+  showFacts(a, facts);
+  if (route.state === 'found' && a.position && !onRoute(a.position, route.stops)) {
+    $('details').append(element('p', { className: 'warning',
+      textContent: 'This aircraft is well off that route, so the origin and destination may be out of date.' }));
+  }
+  if (route.state === 'found' || airframe.state === 'found') {
+    $('details').append(element('p', {}, 'Route and aircraft details from ',
+      element('a', { href: 'https://www.adsbdb.com', target: '_blank', rel: 'noopener', textContent: 'adsbdb.com' })));
+  }
+}
+
+function render() {
+  applyFilters();
+  for (const a of latest) if (a.position) drawPlane(a, visible.includes(a));
+  for (const [id, p] of planes) {
+    if (!latest.some(a => a.id === id && a.position)) {
+      p.marker.remove(); tracks.removeLayer(p.line); planes.delete(id);
+    }
+  }
+  drawList();
+  drawTable();
+  drawDetails();
+}
+
+function frame(data) {
+  if (framed) return;
+  if (data.receiver) {
+    map.fitBounds(L.latLng(data.receiver).toBounds((mode === 'ships' ? 12 : 200) * 1852));
+    framed = true;
+  } else {
+    const points = data.items.filter(a => a.position).map(a => a.position);
+    if (points.length) { map.fitBounds(points, { padding: [60, 60], maxZoom: mode === 'ships' ? 13 : 9 }); framed = true; }
+  }
+}
+
+async function get(path) {
+  const r = await fetch(path, { signal: AbortSignal.timeout(5000) });
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+
+async function loadTrails() {
+  const trails = await get('/api/trails');
+  for (const [id, p] of planes) {
+    if (!trails[id]) continue;
+    p.trail = trails[id];
+    p.line.setLatLngs(p.trail);
+  }
+}
+
+// ---- Aircraft or ships ----
+function setMode(next) {
+  mode = next;
+  FIELDS = { aircraft: AIRCRAFT_FIELDS, ships: SHIP_FIELDS, both: BOTH_FIELDS }[mode];
+  for (const p of planes.values()) { p.marker.remove(); tracks.removeLayer(p.line); }
+  planes.clear();
+  rows.clear();
+  $('list').replaceChildren();
+  latest = [];
+  selected = null;
+  framed = false;
+  needTrails = true;
+  $('title').textContent = mode === 'ships' ? 'Ships' : 'Aircraft';
+  for (const b of $('mode').children) b.setAttribute('aria-pressed', b.value === mode);
+  legend.remove();
+  legend.addTo(map);
+  buildFilters();
+  buildTable();
+  const at = shownReceiver;
+  shownReceiver = null;
+  drawReceiver(at); // The range rings differ.
+  declutter();
+}
+// Ships crowd together in harbour, so name them all only when zoomed well in.
+const declutter = () => $('map').classList.toggle('uncluttered', mode !== 'aircraft' && map.getZoom() < 15);
+map.on('zoomend', declutter);
+
+async function send(path, value) {
+  const r = await fetch(path, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value),
+  });
+  if (!r.ok) throw new Error(await r.text());
+}
+function complain(message) {
+  $('hint').textContent = message;
+  $('hint').hidden = !message;
+}
+$('swap').onclick = async () => {
+  try {
+    await send('/api/swap', null);
+    complain('');
+    $('status').textContent = 'Swapping dongles…';
+  } catch (error) {
+    complain('Could not swap: ' + error.message);
+  }
+};
+function drawDongles(dongles) {
+  const [aircraft, ships] = $('dongles').children, [,, both] = $('mode').children;
+  $('dongles').hidden = both.hidden = !dongles;
+  for (const b of $('mode').children) b.classList.toggle('last', b.value === (dongles ? 'both' : 'ships'));
+  if (!dongles) return;
+  aircraft.textContent = 'Aircraft: ' + dongles.aircraft;
+  ships.textContent = 'Ships: ' + dongles.ships;
+}
+
+$('mode').onclick = async e => {
+  const next = e.target.value;
+  if (!next || next === mode) return;
+  try {
+    await send('/api/mode', next);
+    complain('');
+    setMode(next);
+    render();
+    $('status').textContent = next === 'both' ? 'Showing both…' : `Switching to ${next}…`;
+  } catch (error) {
+    complain('Could not switch: ' + error.message);
+  }
+};
+
+let needTrails = true, lastNow = null, lastChange = Date.now();
+async function update() {
+  try {
+    const data = await get('/api/state');
+    if (data.now !== lastNow) { lastNow = data.now; lastChange = Date.now(); }
+    if (data.mode !== mode || !FIELDS) setMode(data.mode);
+    $('mode').hidden = !data.switchable;
+    $('title').hidden = data.switchable;
+    drawDongles(data.dongles);
+    latest = data.items;
+    drawReceiver(data.receiver);
+    frame(data);
+    render();
+    if (needTrails) { await loadTrails(); needTrails = false; render(); }
+    const stalled = Date.now() - lastChange > 5000;
+    $('status').className = data.problem || stalled ? 'lost' : '';
+    $('status').textContent = data.problem ? data.problem + '. Reconnecting…' : stalled ? 'No new signal data' :
+      mode === 'both' ? `${latest.filter(a => !isShip(a)).length} aircraft and ${latest.filter(isShip).length} ships heard`
+        : `${latest.length} heard, ${planes.size} with a position`;
+  } catch {
+    $('status').className = 'lost';
+    $('status').textContent = 'Lost contact with the tracker. Is it still running?';
+    needTrails = true;
+  }
+  setTimeout(update, 1000);
+}
+// Browsers slow down hidden tabs, so fill in any gap when the page is shown again.
+document.addEventListener('visibilitychange', () => { if (!document.hidden) needTrails = true; });
+update();
+
+// The Mac app stops itself once no page holds this open.
+new EventSource('/api/alive');
+</script>
+</body>
+</html>

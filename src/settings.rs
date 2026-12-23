@@ -1,0 +1,147 @@
+//! Remembers between runs where the receiver is, what was viewed and which dongle does what.
+
+use std::fs;
+use std::io::ErrorKind;
+use std::path::PathBuf;
+
+use anyhow::{Context, Result};
+use serde_json::{Value, json};
+
+use crate::aircraft::cpr::LatLon;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mode {
+    Aircraft,
+    Ships,
+    /// Both at once, which takes two dongles.
+    Both,
+}
+
+impl Mode {
+    pub fn name(self) -> &'static str {
+        match self {
+            Mode::Aircraft => "aircraft",
+            Mode::Ships => "ships",
+            Mode::Both => "both",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<Self> {
+        [Mode::Aircraft, Mode::Ships, Mode::Both].into_iter().find(|m| m.name() == name)
+    }
+}
+
+/// Something for each kind of reception, such as the dongle that does it.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Jobs {
+    pub aircraft: Option<String>,
+    pub ships: Option<String>,
+}
+
+impl Jobs {
+    pub fn get(&self, kind: Mode) -> Option<&String> {
+        match kind {
+            Mode::Aircraft => self.aircraft.as_ref(),
+            Mode::Ships => self.ships.as_ref(),
+            Mode::Both => None,
+        }
+    }
+
+    pub fn set(&mut self, kind: Mode, value: Option<String>) {
+        match kind {
+            Mode::Aircraft => self.aircraft = value,
+            Mode::Ships => self.ships = value,
+            Mode::Both => {}
+        }
+    }
+
+    pub fn job_of(&self, value: &str) -> Option<Mode> {
+        [Mode::Aircraft, Mode::Ships].into_iter().find(|&k| self.get(k).is_some_and(|v| v == value))
+    }
+}
+
+#[derive(Clone)]
+pub struct Settings(PathBuf);
+
+impl Settings {
+    /// In the user's settings folder, e.g. ~/Library/Application Support on a Mac.
+    pub fn in_settings_folder() -> Result<Self> {
+        let folder = dirs::config_dir().context("no settings folder on this system")?;
+        Ok(Self(folder.join("plane-ship-tracker").join("receiver.json")))
+    }
+
+    pub fn at(path: PathBuf) -> Self {
+        Self(path)
+    }
+
+    pub fn load(&self) -> Result<Option<LatLon>> {
+        let text = match fs::read_to_string(&self.0) {
+            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
+            other => other.with_context(|| format!("could not read {}", self.0.display()))?,
+        };
+        let value = serde_json::from_str(&text).ok();
+        value
+            .as_ref()
+            .and_then(parse)
+            .map(Some)
+            .with_context(|| format!("{} is not a valid location; delete it to continue", self.0.display()))
+    }
+
+    fn mode_path(&self) -> PathBuf {
+        self.0.with_file_name("mode.txt")
+    }
+
+    pub fn load_mode(&self) -> Mode {
+        let text = fs::read_to_string(self.mode_path()).unwrap_or_default();
+        Mode::from_name(text.trim()).unwrap_or(Mode::Aircraft)
+    }
+
+    pub fn save_mode(&self, mode: Mode) -> Result<()> {
+        let path = self.mode_path();
+        fs::create_dir_all(path.parent().unwrap_or(&path))
+            .and_then(|_| fs::write(&path, mode.name()))
+            .with_context(|| format!("could not update {}", path.display()))
+    }
+
+    fn jobs_path(&self) -> PathBuf {
+        self.0.with_file_name("dongles.json")
+    }
+
+    pub fn load_jobs(&self) -> Jobs {
+        let text = fs::read_to_string(self.jobs_path()).unwrap_or_default();
+        let value: Value = serde_json::from_str(&text).unwrap_or_default();
+        let key = |name: &str| value[name].as_str().map(String::from);
+        Jobs { aircraft: key("aircraft"), ships: key("ships") }
+    }
+
+    pub fn save_jobs(&self, jobs: &Jobs) -> Result<()> {
+        let path = self.jobs_path();
+        let text = json!({ "aircraft": jobs.aircraft, "ships": jobs.ships }).to_string();
+        fs::create_dir_all(path.parent().unwrap_or(&path))
+            .and_then(|_| fs::write(&path, text))
+            .with_context(|| format!("could not update {}", path.display()))
+    }
+
+    /// Saves a location, or forgets it.
+    pub fn save(&self, location: Option<LatLon>) -> Result<()> {
+        let result = match location {
+            Some(l) => fs::create_dir_all(self.0.parent().unwrap_or(&self.0))
+                .and_then(|_| fs::write(&self.0, json!({ "lat": l.lat, "lon": l.lon }).to_string())),
+            None => match fs::remove_file(&self.0) {
+                Err(e) if e.kind() == ErrorKind::NotFound => Ok(()),
+                other => other,
+            },
+        };
+        result.with_context(|| format!("could not update {}", self.0.display()))
+    }
+}
+
+/// Reads `{"lat": .., "lon": ..}`, rejecting impossible coordinates.
+pub fn parse(value: &Value) -> Option<LatLon> {
+    let l = LatLon { lat: value["lat"].as_f64()?, lon: value["lon"].as_f64()? };
+    valid(l).then_some(l)
+}
+
+pub fn valid(l: LatLon) -> bool {
+    l.lat.abs() <= 90.0 && l.lon.abs() <= 180.0
+}

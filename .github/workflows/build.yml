@@ -1,0 +1,28 @@
+# Tests and packages the Windows and Linux versions. Download them from the run's page.
+name: Build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, name: windows-x64, script: ./scripts/build-windows.ps1, file: dist/*.zip }
+          # An older release, so the program also runs on older distributions.
+          - { os: ubuntu-22.04, name: linux-x86_64, script: ./scripts/build-linux.sh, file: dist/*.tar.gz }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup update stable && rustup default stable
+      - run: cargo test --release
+      - run: ${{ matrix.script }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plane-ship-tracker-${{ matrix.name }}
+          path: ${{ matrix.file }}
+          if-no-files-found: error
