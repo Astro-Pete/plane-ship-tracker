@@ -1,0 +1,12 @@
+# ==================================================
+# File: requirements.txt
+# Description: PDF generation dependencies for the Plane and Ship Tracker user guide.
+# Created: 2026-12-23 22:05 (UTC)
+# Last modified: 2026-12-23 22:05 (UTC)
+#
+# Change log:
+#   2026-12-23 22:05 - Initial creation (as the FPV_Snowcatcher guide's)
+# ==================================================
+
+reportlab==4.4.9
+Pillow>=10.4

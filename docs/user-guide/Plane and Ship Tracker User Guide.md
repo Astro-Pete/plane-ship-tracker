@@ -1,0 +1,379 @@
+<!--
+File: Plane and Ship Tracker User Guide.md
+Description: User guide for Plane and Ship Tracker (source of the PDF; tools/generate_user_guide_pdf.py builds it)
+Created: 2026-12-23 22:05 (UTC)
+Last modified: 2026-12-23 22:05 (UTC)
+Change log:
+  2026-12-23 22:05 - Version 0.1: first guide. Screenshots to be added in assets/ (each box in the PDF names its file)
+-->
+
+# Plane and Ship Tracker — User Guide
+
+Version: 0.1
+
+---
+
+## 1. What Plane and Ship Tracker Does
+
+Plane and Ship Tracker shows the **aircraft** and **ships** around you on a live map. It receives their own radio signals with a small USB radio, an **RTL-SDR dongle**, and works out who they are, where they are and where they are going.
+
+It runs on a Mac, a Windows PC or a Linux computer. The app works in the background and the map opens in your web browser.
+
+| | Aircraft | Ships |
+|---|---|---|
+| Signal | ADS-B | AIS |
+| Frequency | 1090 MHz | 161.975 and 162.025 MHz |
+| What is sent | Callsign, altitude, speed, track, position, squawk | Name, type, speed, course, position, destination, size |
+| Typical range | Often 100 miles or more | About 10 to 40 miles, so you need to be near the coast or a busy river |
+
+- **One dongle** receives aircraft or ships, whichever you choose.
+- **Two dongles** receive both at the same time.
+
+*Safety: this is for interest only. Never use it for navigation, collision avoidance or flying. Some aircraft and vessels send no signal, and what others send can be wrong.*
+
+## 2. What You Need
+
+### 2.1 The Dongle
+
+Any RTL-SDR dongle with an **R820T, R820T2, R860 or R828D** tuner should work.
+
+| Dongle | Works? |
+|---|---|
+| Nooelec NESDR SMArt v5 | Yes, tested with aircraft and ships |
+| RTL-SDR Blog V3 and V4 | Should work |
+| FlightAware Pro Stick | Should work, best for aircraft |
+| FlightAware Pro Stick Plus | Aircraft only: its built-in filter blocks ships |
+| Nooelec NESDR XTR, and older sticks with E4000, FC0012, FC0013 or FC2580 tuners | No |
+| Airspy, HackRF, SDRplay and LimeSDR | No, these are not RTL-SDR dongles |
+
+### 2.2 The Antenna
+
+Aircraft and ships need **different antennas**. If yours is telescopic, set its length to suit.
+
+| Receiving | Length of each element | Notes |
+|---|---|---|
+| Aircraft | About 6.5 to 7 cm | Needs a clear view of the sky |
+| Ships | About 45 cm | Needs a clear view of the water |
+
+Keep the antenna **upright**, as high as you can, and outside or by a window. Height matters more than anything else (section 12).
+
+### 2.3 The Computer
+
+| | Mac | Windows | Linux |
+|---|---|---|---|
+| System | A recent macOS on Apple silicon | Windows 10 or 11, 64-bit | 64-bit Intel or AMD, Ubuntu 22.04 or newer |
+| Driver | None needed | WinUSB, installed once (section 3.2) | None, but `setup-linux.sh` once (section 5.2) |
+| Other | Built from source (section 4) | Ready-made download | Ready-made download |
+
+You also need an internet connection for the background map, and for aircraft routes and owners. The radio signals are received without it.
+
+## 3. Installing on Windows
+
+### 3.1 The Ready-Made Download
+
+1. Sign in to GitHub and open the [Actions page](https://github.com/Astro-Pete/plane-ship-tracker/actions). The project is private, so you need an account with access to it.
+2. Click the newest run with a green tick.
+3. Under **Artifacts** at the bottom, download **plane-ship-tracker-windows-x64**.
+4. Unzip it, then unzip the file inside it, somewhere simple such as `C:\PlaneShipTracker`.
+
+GitHub deletes these downloads after a while. If there are none, open **Build** and choose **Run workflow** to make new ones.
+
+### 3.2 The WinUSB Driver (Once)
+
+Windows normally treats the dongle as a TV receiver. The app needs Windows' general-purpose **WinUSB** driver instead.
+
+1. Plug the dongle in. Close any other SDR program.
+2. Download and run [Zadig](https://zadig.akeo.ie).
+3. Choose **Options > List All Devices**.
+4. In the list, choose **Bulk-In, Interface (Interface 0)**. It may show the dongle's name instead.
+5. Check that the box on the right says **WinUSB**, and click **Replace Driver** or **Install Driver**.
+
+**Take care to choose the dongle.** Zadig replaces the driver of whatever is selected, and choosing a keyboard or mouse would stop it working.
+
+![Zadig with the dongle selected and WinUSB as the new driver.](assets/zadig.png)
+
+You may need to do this again if you move the dongle to a different USB port, or for a second dongle.
+
+### 3.3 Starting It
+
+Double-click **plane-ship-tracker.exe**. Windows SmartScreen may warn about an unrecognised app: click **More info**, then **Run anyway**. A small window appears for a moment, then the map opens in your browser.
+
+## 4. Installing on a Mac
+
+There is no ready-made Mac download yet, so the app is built from its source code. No dongle driver is needed.
+
+### 4.1 One-Off Installs
+
+1. **Xcode command line tools**: in Terminal run `xcode-select --install` and follow the prompts.
+2. **Rust**: from [rustup.rs](https://rustup.rs), run the install command it shows in Terminal and accept the defaults.
+
+### 4.2 Building the App
+
+In Terminal, in the project's folder:
+
+```
+./scripts/build-mac-app.sh
+```
+
+This makes **Plane and Ship Tracker.app** in the `dist` folder. Drag it to **Applications** and start it like any app. After a change to the code, build it again and replace the copy in Applications.
+
+The app is not notarised by Apple. It opens normally on the Mac that built it, but another Mac may refuse to open it.
+
+## 5. Installing on Linux
+
+### 5.1 The Ready-Made Download
+
+1. Download **plane-ship-tracker-linux-x86_64** from GitHub, as in section 3.1.
+2. Unzip it, then unpack the file inside it:
+
+```
+tar xzf plane-ship-tracker-linux-x86_64.tar.gz
+cd plane-ship-tracker-linux-x86_64
+```
+
+This version is for Intel and AMD computers. It does not run on a Raspberry Pi.
+
+### 5.2 Setting Linux Up (Once)
+
+```
+./setup-linux.sh
+```
+
+It asks for your password, lets you use the dongle without being an administrator, and adds the app to your menu. Then **unplug the dongle and plug it back in**. If you move the folder later, run it again.
+
+### 5.3 Starting It
+
+Start **Plane and Ship Tracker** from your menu, or run `./plane-ship-tracker` in its folder.
+
+Linux has its own TV driver, which takes the dongle as soon as it is plugged in. The app takes it back by itself.
+
+## 6. Getting Started
+
+### 6.1 Starting and Stopping
+
+- **To start:** open the app. The map opens in your browser. There is no other window.
+- **To stop:** close the map page. The app stops about 10 seconds later and frees the dongle.
+- **Reloading** the page, or opening it again within 10 seconds, keeps the app running.
+- **Opening the app twice** shows the map again. It does not start a second copy.
+
+### 6.2 The First Time
+
+1. Fit the right antenna, plug in the dongle and open the app.
+2. Click **Aircraft** or **Ships** at the top left, to match the antenna.
+3. Click **Set my location**, then click the map where your antenna is.
+
+![The map just after starting, with the Aircraft and Ships buttons at the top left.](assets/getting-started.png)
+
+Aircraft usually appear within seconds. Ships take longer: moored ones may send their position only every three minutes, and **names arrive only every six minutes**, so a ship first shows as a number.
+
+### 6.3 Your Location
+
+Setting your location adds range rings to the map and fills in every distance. It is saved on your computer for next time.
+
+- **Move my location** lets you click a new place. Press **Esc** to cancel.
+- **Remove** forgets it.
+
+## 7. The Map
+
+### 7.1 The Window
+
+![The live map: controls and the list on the left, aircraft with their tracks on the map.](assets/map-aircraft.png)
+
+| Part | What it does |
+|---|---|
+| **Aircraft**, **Ships**, **Both** | Choose what to receive or show. **Both** needs two dongles (section 11) |
+| **Show table** | Swaps the map for a table of everything (section 10) |
+| Status line | How many have been heard, or what is wrong |
+| Filter box | Narrows down what is shown (section 9) |
+| List | Everything heard. Click one to select it and centre the map on it |
+| Details | Everything known about the one selected (section 8) |
+| Top right of the map | Switches tracks, and your location and range rings, on or off |
+
+### 7.2 Aircraft
+
+Each aircraft points the way it is flying, with its callsign beside it.
+
+- **Colour shows altitude**, from orange near the ground, through green and blue, to purple at 40,000 feet. The key is at the bottom right.
+- **Red** means the aircraft is signalling an emergency.
+- **Faded** means it has not sent a position for 15 seconds.
+- **A round dot** means its direction is not known yet.
+
+The shape shows the kind of aircraft: airliner, light aeroplane, fast jet, helicopter, glider, balloon, microlight, drone or ground vehicle. Heavy aircraft are drawn larger. If the kind is not known, the airliner shape is used.
+
+An aircraft is removed two minutes after it was last heard.
+
+### 7.3 Ships
+
+![Ships in harbour, zoomed in so that their names show.](assets/map-ships.png)
+
+Ships are coloured by type: cargo green, tankers red, passenger ships blue, fishing boats orange, tugs and service vessels teal, sailing and pleasure boats purple, high-speed craft yellow, and others grey.
+
+- **Names show when you zoom in close**, because ships crowd together in harbour. You can also point at a ship.
+- **Diamonds** are navigation marks, such as buoys, and **triangles** are coast stations.
+- **A round dot** means the ship is not moving and has not said which way it points.
+
+A ship is removed 15 minutes after it was last heard.
+
+### 7.4 Tracks and Range Rings
+
+A line shows where each one has been since the app first heard its position. Tracks survive reloading the page, but not closing the app.
+
+The range rings are at 50, 100 and 150 nautical miles for aircraft, and 10, 20 and 30 for ships.
+
+## 8. Details
+
+Click an aircraft or ship, on the map or in the list, to see its details at the bottom left. Click it again to close them.
+
+### 8.1 Aircraft
+
+![The details of an aircraft, with its flight number, route, model and owner.](assets/details-aircraft.png)
+
+Aircraft do not send their flight number, route, model or owner. The app looks these up from the free [adsbdb.com](https://www.adsbdb.com) database.
+
+- **"Not known" flight numbers are common.** Many airlines fly under a callsign that differs from the ticket number, such as RYR34VE.
+- **The route is the usual one for that callsign**, not a live flight plan, so it can be out of date. The app warns you if the aircraft is well away from it.
+- **Private flights** usually have no route.
+
+### 8.2 Ships
+
+![The details of a ship, with its status, destination and size.](assets/details-ship.png)
+
+Everything about a ship comes from the ship itself. Crews type in the **status**, **destination** and **ETA** by hand, so a boat tied up in harbour may still say "Under way".
+
+## 9. Filters
+
+Type in **Filter by anything** to search every text detail at once. Words can be in any order: `airbus spain` finds Airbus aircraft with Spain at either end of their route.
+
+Click **More filters** for separate boxes, which can be combined:
+
+| Showing | Filters |
+|---|---|
+| Aircraft | Callsign, airline, origin, destination, aircraft type, kind, registration, owner, squawk, altitude from and to |
+| Ships | Name, type, status, destination, callsign, MMSI, station, speed from and to |
+| Both | Name or callsign, aircraft or ship, type, origin, destination, distance from and to |
+
+![More filters opened, with the number of matches shown underneath.](assets/filters.png)
+
+- **Airports** can be a city, a code or a country: `Malaga`, `AGP` or `Spain`.
+- Filters apply to the **map, the list and the table**.
+- The number that match is shown underneath. It also says if any are still being looked up.
+- **Clear** removes every filter.
+
+## 10. The Table
+
+Click **Show table** to see every value for everything heard, and **Show map** to go back.
+
+![The table, sorted by altitude.](assets/table.png)
+
+- **Click a heading** to sort by it. Click again to reverse the order.
+- **Click a row** to see its details. When you return to the map, it centres on that one.
+- **A dash** means the value is not known. **Three dots** mean it is still being looked up.
+- **Grey rows** have not been heard recently.
+
+## 11. Using Two Dongles
+
+With two dongles plugged in, one receives aircraft and the other ships, all the time. There is nothing to set up: a **Both** button appears, and the page shows which dongle is doing what.
+
+![Aircraft and ships together, with the two dongles named at the top left.](assets/both.png)
+
+- **If the antennas are the wrong way round**, click **Swap dongles**. The choice is remembered.
+- **You can add the second dongle at any time**, while the app is running.
+- **If one drops out**, the other carries on. After 30 seconds without it, the app goes back to working with one.
+
+Dongles are told apart by serial number. Two with the same number still work, but they may change places when unplugged, so check that each has the right antenna.
+
+*This has been tested with one real dongle alongside a recording standing in for the second, but not yet with two real dongles.*
+
+## 12. Better Reception
+
+- **Height comes first.** These signals travel in straight lines, so hills and buildings block them. An upstairs window beats a desk, and outside beats both.
+- **Use the right antenna.** The wrong one may still pick up a few strong signals, but far fewer.
+- **Keep the antenna cable short**, and use a USB extension to move the dongle closer to the antenna instead.
+- **Keep away from** computers, USB 3 drives and power supplies, which make radio noise.
+
+To compare two antennas, run this with each and compare the totals it prints at the end. Traffic varies, so repeat it a few times. Close the map first, as only one program can use a dongle.
+
+```
+plane-ship-tracker aircraft --plain --duration 60
+```
+
+## 13. Command-Line Tools
+
+These run in Terminal or a command prompt, in the app's folder. On Windows start each with `.\plane-ship-tracker.exe`, and on Linux with `./plane-ship-tracker`. On a Mac, use `cargo run --release --` in the project's folder.
+
+| Command | What it does |
+|---|---|
+| `app` | Opens the map, the same as double-clicking |
+| `devices` | Lists the dongles that are plugged in |
+| `aircraft` | A live table of aircraft in the terminal. Add `--map` for a map as well |
+| `ships` | Prints each ship message, then a list of ships at the end |
+| `help` | Lists the commands. Use `aircraft --help` or `ships --help` for their options |
+
+Useful options for `aircraft` and `ships`:
+
+| Option | What it does |
+|---|---|
+| `--device 47001234` | Uses the dongle with this serial number |
+| `--duration 420` | Stops after this many seconds |
+| `--gain 40` | Sets the gain in dB. The default, `max`, is usually best |
+| `--record file.iq` | Also saves the raw signal, about 290 MB a minute for aircraft and 185 for ships |
+| `--file file.iq` | Replays a recording instead of using a dongle |
+
+In the aircraft table, press **s** to change the sort order and **q** to quit.
+
+## 14. Files, Privacy and Troubleshooting
+
+### 14.1 Where Things Are Kept
+
+| | Settings | Log |
+|---|---|---|
+| Mac | `~/Library/Application Support/plane-ship-tracker` | `~/Library/Logs/Plane and Ship Tracker.log` |
+| Windows | `%APPDATA%\plane-ship-tracker` | `%LOCALAPPDATA%\plane-ship-tracker` |
+| Linux | `~/.config/plane-ship-tracker` | `~/.local/share/plane-ship-tracker` |
+
+The settings are your location, what you last viewed, and which dongle does what. Delete the folder to start afresh.
+
+### 14.2 Privacy
+
+- **Only your own computer can open the map page.**
+- **Your saved location stays on your computer.**
+- **OpenStreetMap** supplies the background map, so its servers can see which area you are looking at.
+- **adsbdb.com** is sent the callsigns and addresses of the aircraft you receive, to look them up.
+- **Ships** are never looked up.
+
+### 14.3 Troubleshooting
+
+| Problem | What to try |
+|---|---|
+| "No dongle connected", or the dongle is not found | Unplug it and plug it back in, try another USB port, then run `devices` (section 13). On Windows, repeat section 3.2 |
+| "Could not open", or "interface is busy" | Close other SDR programs. Only one can use a dongle at a time |
+| "Permission denied" on Linux | Run `setup-linux.sh` (section 5.2) and replug the dongle |
+| "Reconnecting" keeps coming back | The dongle is dropping off USB. Try another port, another cable or a powered USB hub |
+| Nothing is heard | Check that the antenna suits the button you chose, and move it higher or outside |
+| Aircraft are listed but not on the map | Not every aircraft sends its position. Others appear once two position messages arrive |
+| Ships show only as numbers | Wait six minutes for their names |
+| The map is blank or grey | Check the internet connection, then reload the page |
+| "Lost contact with the tracker" | The app has stopped. Open it again |
+| The app does not start on Windows | Read the message in the window before pressing Enter, and send the log (section 14.1) with your question |
+
+## 15. Credits
+
+Plane and Ship Tracker decodes both signals with its own code, written in Rust. It relies on:
+
+| Project | What it is used for |
+|---|---|
+| [rtl-sdr-rs](https://github.com/ccostes/rtl-sdr-rs) | Controlling the dongle (MPL-2.0), with a fix for Linux |
+| [nusb](https://github.com/kevinmehall/nusb) | USB (MIT or Apache-2.0), with a fix for some Windows PCs |
+| [Leaflet](https://leafletjs.com) | Showing the map |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright) | The background map, by its contributors |
+| [adsbdb](https://www.adsbdb.com) | Aircraft routes, models and owners |
+
+It is not affiliated with any of these projects, or with the makers of the dongles.
+
+## 16. Change History
+
+### 16.1 Version 0.1
+
+- First version: aircraft and ships on a live map, with tracks, details, filters and a table.
+- One dongle, or two at once.
+- Mac, Windows and Linux.

@@ -4,6 +4,8 @@ Receives aircraft (ADS-B / Mode S, 1090 MHz) and ships (AIS, 162 MHz) with an RT
 dongle, and shows them on a live map and in a table. Written in Rust, with its own
 decoders; no other SDR software is needed.
 
+**[User Guide (PDF)](docs/user-guide/Plane%20and%20Ship%20Tracker%20V0.1%20User%20Guide.pdf)**: installing, using the map, filters, two dongles and troubleshooting.
+
 ## Mac app
 
 ```bash
