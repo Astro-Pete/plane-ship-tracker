@@ -52,7 +52,7 @@ fn main() -> Result<()> {
     let location = Settings::in_settings_folder()?.load()?;
     let folder = std::env::temp_dir().join("plane-ship-tracker-pretend");
     let hub = Arc::new(Hub::new(location, 120.0, true, Settings::at(folder.join("receiver.json"))));
-    println!("{}", map::serve(hub.clone(), 8090)?);
+    println!("{}", map::serve(hub.clone(), 8090, plane_ship_tracker::access::Access::ThisComputer)?);
     let page = hub.clone();
     station::run(&hub, Arc::new(Pretend { aircraft, ships, real }), station::GRACE, || !page.presence.abandoned());
     Ok(())

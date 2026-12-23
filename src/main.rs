@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use anyhow::{Context, Result, bail};
 use clap::{Args, Parser, Subcommand};
+use plane_ship_tracker::access::{self, Access};
 use plane_ship_tracker::aircraft::{self, cpr::LatLon, demod::Demodulator, tracker::SharedTracker};
 use plane_ship_tracker::launcher;
 use plane_ship_tracker::map::{self, Hub, SHIP_EXPIRY_S};
@@ -35,6 +36,15 @@ enum Command {
         /// Do not open a browser window
         #[arg(long)]
         no_browser: bool,
+    },
+    /// Keep running, and let other devices on your home network open the map
+    ///
+    /// Anyone on the network can then see the map, including your saved location, and change
+    /// what is received. Devices on the internet are refused.
+    Share {
+        /// Port for the map page
+        #[arg(long, default_value_t = 8080)]
+        port: u16,
     },
     /// Run without a display until the map page is closed (used by the launcher)
     #[command(hide = true)]
@@ -111,8 +121,9 @@ fn main() -> Result<()> {
         Command::Devices => devices(),
         Command::Aircraft(args) => aircraft(args),
         Command::Ships(args) => ships(args),
-            Command::App { no_browser } => launcher::launch(!no_browser),
-            Command::Serve => serve_until_closed(),
+        Command::App { no_browser } => launcher::launch(!no_browser),
+        Command::Share { port } => share(port),
+        Command::Serve => serve_until_closed(),
     }
 }
 
@@ -138,7 +149,7 @@ fn aircraft(args: AircraftArgs) -> Result<()> {
     }
     let hub = Arc::new(Hub::new(receiver, args.expire, false, settings));
     let tracker = hub.aircraft.clone();
-    let map_url = args.map.then(|| map::serve(hub.clone(), args.port)).transpose()?;
+    let map_url = args.map.then(|| map::serve(hub.clone(), args.port, Access::ThisComputer)).transpose()?;
     let live_table = !args.plain && std::io::stdout().is_terminal();
     let source = match &args.file {
         Some(path) => Source::recording(path, live_table.then_some(aircraft::SAMPLE_RATE_HZ))?,
@@ -221,17 +232,34 @@ fn ships(args: ShipsArgs) -> Result<()> {
     Ok(())
 }
 
-fn serve_until_closed() -> Result<()> {
+fn switchable_hub() -> Result<Arc<Hub>> {
     let settings = Settings::in_settings_folder()?;
     // A damaged file should not stop the app; the location can be set again on the map.
     let location = settings.load().unwrap_or_else(|e| {
         eprintln!("{e:#}");
         None
     });
-    let hub = Arc::new(Hub::new(location, 120.0, true, settings));
+    Ok(Arc::new(Hub::new(location, 120.0, true, settings)))
+}
+
+fn share(port: u16) -> Result<()> {
+    let hub = switchable_hub()?;
+    let access = Access::network();
+    map::serve(hub.clone(), port, access.clone())?;
+    println!("On another device on your network, open:");
+    for address in access::addresses(&access, port) {
+        println!("  {address}");
+    }
+    println!("Anyone on your network can open it. Press Ctrl+C to stop.");
+    station::run(&hub, Arc::new(UsbDongles), station::GRACE, || true);
+    Ok(())
+}
+
+fn serve_until_closed() -> Result<()> {
+    let hub = switchable_hub()?;
     launcher::PORTS
         .into_iter()
-        .find_map(|port| map::serve(hub.clone(), port).ok())
+        .find_map(|port| map::serve(hub.clone(), port, Access::ThisComputer).ok())
         .context("ports 8080 to 8089 are all in use by other programs")?;
     station::run(&hub, Arc::new(UsbDongles), station::GRACE, || !hub.presence.abandoned());
     eprintln!("Map page closed; stopping.");

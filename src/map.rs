@@ -1,4 +1,4 @@
-//! Serves the live map page and its data to a browser on this computer.
+//! Serves the live map page and its data to a browser.
 
 use std::io::{Read, Write};
 use std::sync::{Arc, Mutex};
@@ -9,6 +9,7 @@ use anyhow::{Result, anyhow};
 use serde_json::{Value, json};
 use tiny_http::{Header, Method, Request, Response, Server};
 
+use crate::access::Access;
 use crate::aircraft::cpr::LatLon;
 use crate::aircraft;
 use crate::presence::Presence;
@@ -85,72 +86,74 @@ impl Hub {
     }
 }
 
-/// Starts the server in the background and returns the page address.
-pub fn serve(hub: Arc<Hub>, port: u16) -> Result<String> {
-    let server = Server::http(("127.0.0.1", port))
+/// Starts the server in the background and returns the page address on this computer.
+pub fn serve(hub: Arc<Hub>, port: u16, access: Access) -> Result<String> {
+    let server = Server::http((access.listen_on(), port))
         .map_err(|e| anyhow!("could not serve the map on port {port}: {e}\nTry another with --port"))?;
     thread::spawn(move || {
-        for mut request in server.incoming_requests() {
-            let header = |name: &'static str| {
-                let found = request.headers().iter().find(|h| h.field.equiv(name));
-                found.map_or(String::new(), |h| h.value.to_string())
-            };
-            let (host, sent_type) = (header("Host"), header("Content-Type"));
-            let mut body = String::new();
-            // An unreadable body is left empty and rejected as invalid below.
-            let _ = request.as_reader().take(1024).read_to_string(&mut body);
-            if is_local(&host) && request.url() == "/api/alive" {
-                hold_open(request, hub.presence.clone());
-                continue;
+        for request in server.incoming_requests() {
+            let (hub, access) = (hub.clone(), access.clone());
+            // Separately, so that a device that stops responding holds up nobody else.
+            let started = thread::Builder::new().spawn(move || answer(&hub, &access, request));
+            if let Err(e) = started {
+                eprintln!("could not answer a request: {e}");
             }
-            let (status, content_type, body) = if !is_local(&host) {
-                (403, "text/plain", "Forbidden".into())
-            } else if *request.method() == Method::Post {
-                change(&hub, request.url(), &sent_type, &body)
-            } else if request.url() == "/api/identity" {
-                hub.presence.expect_page();
-                (200, "text/plain", IDENTITY.into())
-            } else {
-                respond(&hub, request.url())
-            };
-            let header = |k: &str, v: &str| Header::from_bytes(k, v).expect("static header");
-            let response = Response::from_data(if request.url() == "/icon.png" && status == 200 { ICON.to_vec() } else { body.into_bytes() })
-                .with_status_code(status)
-                .with_header(header("Content-Type", content_type))
-                .with_header(header("Cache-Control", "no-store"));
-            // The browser may have gone away; nothing to do about it.
-            let _ = request.respond(response);
         }
     });
     Ok(format!("http://localhost:{port}"))
 }
 
+fn answer(hub: &Hub, access: &Access, mut request: Request) {
+    let header = |name: &'static str| {
+        let found = request.headers().iter().find(|h| h.field.equiv(name));
+        found.map_or(String::new(), |h| h.value.to_string())
+    };
+    let (host, sent_type) = (header("Host"), header("Content-Type"));
+    let allowed = access.allows(&host, request.remote_addr().map(|a| a.ip()));
+    if allowed && request.url() == "/api/alive" {
+        return hold_open(request, &hub.presence);
+    }
+    let (status, content_type, body) = if !allowed {
+        (403, "text/plain", "Forbidden".into())
+    } else if *request.method() == Method::Post {
+        let mut body = String::new();
+        // An unreadable body is left empty and rejected as invalid.
+        let _ = request.as_reader().take(1024).read_to_string(&mut body);
+        change(hub, request.url(), &sent_type, &body)
+    } else if request.url() == "/api/identity" {
+        hub.presence.expect_page();
+        (200, "text/plain", IDENTITY.into())
+    } else {
+        respond(hub, request.url())
+    };
+    let body = if content_type == "image/png" { ICON.to_vec() } else { body.into_bytes() };
+    let header = |k: &str, v: &str| Header::from_bytes(k, v).expect("static header");
+    let response = Response::from_data(body)
+        .with_status_code(status)
+        .with_header(header("Content-Type", content_type))
+        .with_header(header("Cache-Control", "no-store"));
+    // The browser may have gone away; nothing to do about it.
+    let _ = request.respond(response);
+}
+
 /// Keeps an event stream open for as long as the page is. Unlike the page's regular
 /// requests, this is unaffected by browsers slowing down hidden tabs.
-fn hold_open(request: Request, presence: Arc<Presence>) {
-    thread::spawn(move || {
-        let mut out = request.into_writer();
-        let mut send = |text: &str| out.write_all(text.as_bytes()).and_then(|_| out.flush());
-        presence.page_opened();
-        let mut result = send(
-            "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
-        );
-        // Writing fails once the page has gone.
-        while result.is_ok() {
-            thread::sleep(Duration::from_secs(1));
-            result = send(":\n\n");
-        }
-        presence.page_closed();
-    });
+fn hold_open(request: Request, presence: &Presence) {
+    let mut out = request.into_writer();
+    let mut send = |text: &str| out.write_all(text.as_bytes()).and_then(|_| out.flush());
+    presence.page_opened();
+    let mut result = send(
+        "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
+    );
+    // Writing fails once the page has gone.
+    while result.is_ok() {
+        thread::sleep(Duration::from_secs(1));
+        result = send(":\n\n");
+    }
+    presence.page_closed();
 }
 
 type Reply = (u16, &'static str, String);
-
-/// Stops other websites reading the data (including your location) via DNS rebinding.
-fn is_local(host: &str) -> bool {
-    let name = host.rsplit_once(':').map_or(host, |(name, _)| name);
-    matches!(name, "localhost" | "127.0.0.1")
-}
 
 fn change(hub: &Hub, url: &str, content_type: &str, body: &str) -> Reply {
     // Browsers will not let another website send this type without our consent.
@@ -394,9 +397,7 @@ mod tests {
     }
 
     #[test]
-    fn refuses_other_hosts_and_paths() {
-        assert!(is_local("localhost:8080") && is_local("127.0.0.1:8080"));
-        assert!(!is_local("evil.example:8080") && !is_local("localhost.evil.example"));
+    fn refuses_other_paths() {
         let mut h = hub("paths");
         assert_eq!(respond(&h, "/etc/passwd").0, 404);
         h.switchable = false;

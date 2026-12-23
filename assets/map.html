@@ -95,8 +95,13 @@
   .legend i { display: block; height: 8px; width: 180px; margin: 3px 0; border-radius: 2px; }
   .legend div { display: flex; justify-content: space-between; }
   @media (max-width: 700px) {
-    body { flex-direction: column-reverse; }
-    aside { width: auto; height: 42vh; border-right: 0; border-top: 1px solid #cfd6dd; }
+    body { flex-direction: column-reverse; height: 100dvh; }
+    aside { width: auto; height: 42vh; height: 42dvh; border-right: 0; border-top: 1px solid #cfd6dd; overflow-y: auto; }
+    /* The whole panel scrolls, with the details of whatever is selected first. */
+    #details { order: -1; max-height: none; overflow: visible; border-top: 0; border-bottom: 1px solid #cfd6dd; }
+    #list { flex: none; overflow: visible; }
+    #map .legend { display: none; }
+    #filters input, #filters select { font-size: 16px; } /* Smaller makes iPhones zoom in. */
   }
 </style>
 </head>
@@ -256,6 +261,7 @@ function select(id, pan) {
   const p = planes.get(id);
   if (pan && p) map.panTo(p.marker.getLatLng());
   render();
+  if (selected) document.querySelector('aside').scrollTop = 0; // On a phone, the details are at the top.
 }
 map.on('click', e => {
   if (placing) return place(e.latlng);
