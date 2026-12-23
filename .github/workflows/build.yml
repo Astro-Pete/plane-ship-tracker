@@ -20,6 +20,8 @@ jobs:
       - uses: actions/checkout@v4
       - run: rustup update stable && rustup default stable
       - run: cargo test --release
+      # Lists USB devices for real, which the tests cannot. Expects no dongle.
+      - run: cargo run --release -- devices
       - run: ${{ matrix.script }}
       - uses: actions/upload-artifact@v4
         with:

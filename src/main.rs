@@ -14,7 +14,7 @@ use plane_ship_tracker::ships;
 use plane_ship_tracker::station::{self, UsbDongles};
 use plane_ship_tracker::ui::App;
 
-/// Receive and decode aircraft signals with an RTL-SDR dongle.
+/// Receive aircraft and ships with RTL-SDR dongles, and show them on a map.
 #[derive(Parser)]
 #[command(version)]
 struct Cli {
@@ -104,7 +104,7 @@ struct ShipsArgs {
 }
 
 fn main() -> Result<()> {
-    if launcher::double_clicked() {
+    if launcher::no_command() {
         return launcher::launch(true);
     }
     match Cli::parse().command {

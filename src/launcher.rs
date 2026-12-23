@@ -18,11 +18,11 @@ use crate::map::IDENTITY;
 /// Tried in order, in case another program is using one.
 pub const PORTS: std::ops::RangeInclusive<u16> = 8080..=8089;
 
-/// True when started from the Finder or Explorer rather than with a command.
-pub fn double_clicked() -> bool {
+/// True when started with no command, as double-clicking does. On a Mac, only from the app bundle.
+pub fn no_command() -> bool {
     let from_bundle =
         || std::env::current_exe().is_ok_and(|p| p.parent().is_some_and(|d| d.ends_with("Contents/MacOS")));
-    std::env::args_os().len() == 1 && (cfg!(windows) || from_bundle())
+    std::env::args_os().len() == 1 && (!cfg!(target_os = "macos") || from_bundle())
 }
 
 pub fn launch(open_browser: bool) -> Result<()> {

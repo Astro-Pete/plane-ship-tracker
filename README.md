@@ -59,16 +59,16 @@ Take care to choose the dongle, as this replaces the driver of whatever is selec
 double-click `plane-ship-tracker.exe`. It is not signed, so SmartScreen may ask you to confirm.
 The log is in `%LOCALAPPDATA%\plane-ship-tracker`.
 
-**Linux:** let your user open the dongle, and stop the TV driver from claiming it, then replug it:
+**Linux:** let your user open the dongle, then replug it:
 
 ```bash
 sudo cp 60-rtl-sdr.rules /etc/udev/rules.d/
-echo "blacklist dvb_usb_rtl28xxu" | sudo tee /etc/modprobe.d/blacklist-rtl-sdr.conf
 sudo udevadm control --reload
 ```
 
-If the TV driver is already loaded, `sudo modprobe -r dvb_usb_rtl28xxu` removes it. Then start with
-`./plane-ship-tracker app`. The log is in `~/.local/share/plane-ship-tracker`.
+Then start `./plane-ship-tracker`. It takes the dongle from the kernel's TV driver by itself. If it
+still says the interface is busy, another SDR program is probably running. The log is in
+`~/.local/share/plane-ship-tracker`.
 
 ## Run from the terminal
 
@@ -177,6 +177,7 @@ app keeps running and reconnects when it returns.
 - `src/aircraft/tracker.rs`: one record per aircraft
 - `src/ships/`: the same steps for ships (samples, messages, one record per ship)
 - `src/ui.rs`: live table
+- `vendor/`: two USB libraries with fixes for Windows and Linux
 - `src/settings.rs`: saved receiver location, view and dongle choices
 - `src/station.rs`: shares out one or two dongles
 - `src/launcher.rs`, `src/presence.rs`: starting by double-click, and stopping when the page closes
