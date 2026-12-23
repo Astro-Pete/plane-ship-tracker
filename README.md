@@ -38,11 +38,12 @@ Any RTL-SDR dongle with an R820T, R820T2, R860 or R828D tuner should work.
 It uses the first free port from 8080 to 8089 and maximum gain. Problems are logged to `~/Library/Logs/Plane and Ship Tracker.log`. It is built for this type of Mac
 and is not notarised, so another Mac may refuse to open it.
 
-## Windows and Linux
+## Windows, Linux and Raspberry Pi
 
-GitHub builds both on every push to `main`. Open the latest run under **Actions**, and download
-`plane-ship-tracker-windows-x64` or `plane-ship-tracker-linux-x86_64` from its **Artifacts**. To
-build them yourself, run the script on that system with Rust installed:
+GitHub builds them on every push to `main`. Open the latest run under **Actions**, and download
+`plane-ship-tracker-windows-x64`, `plane-ship-tracker-linux-x86_64` or
+`plane-ship-tracker-raspberry-pi` (64-bit Raspberry Pi OS, Bookworm or newer) from its
+**Artifacts**. To build one yourself, run the script on that system with Rust installed:
 
 ```bash
 ./scripts/build-linux.sh
@@ -53,7 +54,8 @@ powershell -ExecutionPolicy Bypass -File scripts\build-windows.ps1
 ```
 
 They work like the Mac app: the map opens in your browser, and the tracker stops when you close it.
-These versions are built and tested automatically, but have not yet been tried with a dongle.
+All are tested automatically. Windows and Linux have also been used with a dongle; the Raspberry
+Pi version has not yet been tried on a Pi.
 
 **Windows:** the dongle needs the WinUSB driver. Run [Zadig](https://zadig.akeo.ie), tick
 **Options > List All Devices**, choose **Bulk-In, Interface (Interface 0)** and install **WinUSB**.
@@ -61,7 +63,7 @@ Take care to choose the dongle, as this replaces the driver of whatever is selec
 double-click `plane-ship-tracker.exe`. It is not signed, so SmartScreen may ask you to confirm.
 The log is in `%LOCALAPPDATA%\plane-ship-tracker`.
 
-**Linux:** run the setup once, which lets your user open the dongle and adds the app to your
+**Linux and Raspberry Pi:** run the setup once, which lets your user open the dongle and adds the app to your
 menu, then replug the dongle:
 
 ```bash

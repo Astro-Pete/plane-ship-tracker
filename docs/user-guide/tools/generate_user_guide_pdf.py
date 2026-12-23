@@ -368,7 +368,9 @@ def parse_md(md_text: str):
             while next_line < len(lines) and not lines[next_line].strip():
                 next_line += 1
             if next_line < len(lines) and lines[next_line].startswith("### "):
-                flowables.append(CondPageBreak(75 * mm))  # room for both headings and what follows
+                after = next((l.strip() for l in lines[next_line + 1:] if l.strip()), "")
+                # Room for both headings and what follows, which may be a large picture.
+                flowables.append(CondPageBreak((145 if RE_IMG.match(after) else 75) * mm))
             next_image = RE_IMG.match(lines[next_line].strip()) if next_line < len(lines) else None
             if next_image:
                 flowables.append(KeepTogether([heading] + make_image(next_image.group(2), next_image.group(1) or None)))

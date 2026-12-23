@@ -2,8 +2,9 @@
 File: Plane and Ship Tracker User Guide.md
 Description: User guide for Plane and Ship Tracker (source of the PDF; tools/generate_user_guide_pdf.py builds it)
 Created: 2026-12-23 22:05 (UTC)
-Last modified: 2026-12-23 22:30 (UTC)
+Last modified: 2026-12-23 22:45 (UTC)
 Change log:
+  2026-12-23 22:45 - Raspberry Pi (sections 1, 2.3, 5.1, 5.4)
   2026-12-23 22:30 - Screenshots of the map, details and table
   2026-12-23 22:05 - Version 0.1: first guide
 -->
@@ -18,7 +19,7 @@ Version: 0.1
 
 Plane and Ship Tracker shows the **aircraft** and **ships** around you on a live map. It receives their own radio signals with a small USB radio, an **RTL-SDR dongle**, and works out who they are, where they are and where they are going.
 
-It runs on a Mac, a Windows PC or a Linux computer. The app works in the background and the map opens in your web browser.
+It runs on a Mac, a Windows PC, a Linux computer or a Raspberry Pi. The app works in the background and the map opens in your web browser.
 
 | | Aircraft | Ships |
 |---|---|---|
@@ -62,7 +63,7 @@ Keep the antenna **upright**, as high as you can, and outside or by a window. He
 
 | | Mac | Windows | Linux |
 |---|---|---|---|
-| System | A recent macOS on Apple silicon | Windows 10 or 11, 64-bit | 64-bit Intel or AMD, Ubuntu 22.04 or newer |
+| System | A recent macOS on Apple silicon | Windows 10 or 11, 64-bit | 64-bit Intel or AMD with Ubuntu 22.04 or newer, or a Raspberry Pi (section 5.4) |
 | Driver | None needed | WinUSB, installed once (section 3.2) | None, but `setup-linux.sh` once (section 5.2) |
 | Other | Built from source (section 4) | Ready-made download | Ready-made download |
 
@@ -118,7 +119,7 @@ This makes **Plane and Ship Tracker.app** in the `dist` folder. Drag it to **App
 
 The app is not notarised by Apple. It opens normally on the Mac that built it, but another Mac may refuse to open it.
 
-## 5. Installing on Linux
+## 5. Installing on Linux or a Raspberry Pi
 
 ### 5.1 The Ready-Made Download
 
@@ -130,7 +131,7 @@ tar xzf plane-ship-tracker-linux-x86_64.tar.gz
 cd plane-ship-tracker-linux-x86_64
 ```
 
-This version is for Intel and AMD computers. It does not run on a Raspberry Pi.
+This version is for Intel and AMD computers. For a Raspberry Pi, see section 5.4.
 
 ### 5.2 Setting Linux Up (Once)
 
@@ -145,6 +146,27 @@ It asks for your password, lets you use the dongle without being an administrato
 Start **Plane and Ship Tracker** from your menu, or run `./plane-ship-tracker` in its folder.
 
 Linux has its own TV driver, which takes the dongle as soon as it is plugged in. The app takes it back by itself.
+
+### 5.4 The Raspberry Pi
+
+Use a Raspberry Pi 4 or 5 with the **64-bit** Raspberry Pi OS (Bookworm or newer) and its desktop. To check, run `uname -m` and `ldd --version` in a terminal: they should show `aarch64`, and 2.35 or higher.
+
+1. Download **plane-ship-tracker-raspberry-pi** from GitHub, as in section 3.1.
+2. Unzip it, then unpack the file inside it and run the setup:
+
+```
+tar xzf plane-ship-tracker-raspberry-pi.tar.gz
+cd plane-ship-tracker-raspberry-pi
+./setup-linux.sh
+```
+
+3. Unplug the dongle and plug it back in, then start **Plane and Ship Tracker** from the menu.
+
+The map opens in the Pi's own browser, so the Pi needs a screen or a remote desktop such as Raspberry Pi Connect or VNC. It cannot yet be opened from another computer.
+
+Use the official power supply: a dongle can drop out if the Pi is short of power.
+
+*The Raspberry Pi version is built and tested automatically on a 64-bit ARM computer, but has not yet been tried on a Pi.*
 
 ## 6. Getting Started
 
@@ -371,4 +393,4 @@ It is not affiliated with any of these projects, or with the makers of the dongl
 
 - First version: aircraft and ships on a live map, with tracks, details, filters and a table.
 - One dongle, or two at once.
-- Mac, Windows and Linux.
+- Mac, Windows, Linux and Raspberry Pi.
