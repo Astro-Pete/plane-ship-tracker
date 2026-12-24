@@ -11,7 +11,7 @@ $folder = "dist\Plane and Ship Tracker"
 if (Test-Path $folder) { Remove-Item -Recurse -Force $folder }
 New-Item -ItemType Directory -Force $folder | Out-Null
 Copy-Item "target\$target\release\plane-ship-tracker.exe" $folder
-Copy-Item README.md $folder
+Copy-Item LICENSE, THIRD-PARTY-LICENSES.txt, "docs\user-guide\*.pdf", "docs\Antenna lengths.txt" $folder
 $zip = "dist\plane-ship-tracker-windows-x64.zip"
 Compress-Archive -Path $folder -DestinationPath $zip -Force
 Write-Output "Built $zip"

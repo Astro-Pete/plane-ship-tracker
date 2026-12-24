@@ -10,6 +10,7 @@ case "$(uname -m)" in
 esac
 rm -rf "dist/$name"
 mkdir -p "dist/$name"
-cp target/release/plane-ship-tracker assets/{60-rtl-sdr.rules,setup-linux.sh,icon-256.png} README.md "dist/$name/"
+cp target/release/plane-ship-tracker assets/{60-rtl-sdr.rules,setup-linux.sh,icon-256.png} LICENSE THIRD-PARTY-LICENSES.txt \
+  docs/user-guide/*.pdf "docs/Antenna lengths.txt" "dist/$name/"
 tar -C dist -czf "dist/$name.tar.gz" "$name"
 echo "Built dist/$name.tar.gz"

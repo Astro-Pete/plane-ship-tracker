@@ -11,7 +11,7 @@ use std::process::{Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Result, anyhow, bail};
 
 use crate::map::IDENTITY;
 
@@ -110,8 +110,7 @@ fn is_tracker(port: u16, path: &str) -> std::io::Result<bool> {
 }
 
 fn start_server() -> Result<u16> {
-    let log_path = log_path()?;
-    let log = File::create(&log_path).with_context(|| format!("could not write {}", log_path.display()))?;
+    let (log, log_path) = open_log(&log_folders())?;
     let mut command = Command::new(std::env::current_exe()?);
     command.arg("serve").stdin(Stdio::null()).stdout(log.try_clone()?).stderr(log);
     detach(&mut command);
@@ -131,12 +130,49 @@ fn start_server() -> Result<u16> {
     bail!("{}\n\nLog: {}", details.trim(), log_path.display())
 }
 
-fn log_path() -> Result<PathBuf> {
-    let folder = if cfg!(target_os = "macos") {
-        dirs::home_dir().context("no home folder")?.join("Library/Logs")
-    } else {
-        dirs::data_local_dir().context("no folder for the log")?.join("plane-ship-tracker")
-    };
-    std::fs::create_dir_all(&folder)?;
-    Ok(folder.join("Plane and Ship Tracker.log"))
+/// Where the log may go, best first. Beside the program, where it is easy to find, except on a Mac:
+/// adding files to an app there breaks its signature.
+fn log_folders() -> Vec<PathBuf> {
+    if cfg!(target_os = "macos") {
+        return dirs::home_dir().map(|h| h.join("Library/Logs")).into_iter().collect();
+    }
+    let beside = std::env::current_exe().ok().and_then(|p| p.parent().map(PathBuf::from));
+    let usual = dirs::data_local_dir().map(|d| d.join("plane-ship-tracker"));
+    beside.into_iter().chain(usual).collect()
+}
+
+/// Starts a log in the first folder that can be written to.
+fn open_log(folders: &[PathBuf]) -> Result<(File, PathBuf)> {
+    let mut problem = anyhow!("no folder for the log");
+    for folder in folders {
+        let path = folder.join("Plane and Ship Tracker.log");
+        // Starting again after a problem should not lose the evidence.
+        let _ = std::fs::rename(&path, folder.join("Plane and Ship Tracker (previous).log"));
+        match std::fs::create_dir_all(folder).and_then(|_| File::create(&path)) {
+            Ok(file) => return Ok((file, path)),
+            Err(e) => problem = anyhow!("could not write {}: {e}", path.display()),
+        }
+    }
+    Err(problem)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn log_keeps_the_previous_one_and_falls_back() {
+        let base = std::env::temp_dir().join(format!("tracker-log-test-{}", std::process::id()));
+        std::fs::create_dir_all(&base).unwrap();
+        let (blocked, good) = (base.join("a file"), base.join("good"));
+        std::fs::write(&blocked, "").unwrap(); // A file cannot be used as a folder.
+        let folders = [blocked, good.clone()];
+        let (mut first, path) = open_log(&folders).unwrap();
+        assert_eq!(path.parent(), Some(good.as_path()));
+        first.write_all(b"first run").unwrap();
+        drop(first);
+        open_log(&folders).unwrap();
+        assert_eq!(std::fs::read_to_string(good.join("Plane and Ship Tracker (previous).log")).unwrap(), "first run");
+        std::fs::remove_dir_all(&base).unwrap();
+    }
 }

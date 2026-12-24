@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
+use crate::log::note;
 use crate::map::Hub;
 use crate::radio::{self, Gain, Recorder, Source, Tuning};
 use crate::receiver::{self, Demodulate, Update};
@@ -124,7 +125,7 @@ pub fn run(hub: &Arc<Hub>, dongles: Arc<dyn Dongles>, timing: Timing, keep_going
         if present.len() > 1 && *saved != wanted {
             *saved = wanted.clone();
             if let Err(e) = hub.settings.save_jobs(&wanted) {
-                eprintln!("{e:#}");
+                note(format_args!("{e:#}"));
             }
         }
         drop(saved);
@@ -158,11 +159,11 @@ pub fn run(hub: &Arc<Hub>, dongles: Arc<dyn Dongles>, timing: Timing, keep_going
             if let Some(r) = slot {
                 let mut plan = r.plan.lock().unwrap();
                 if *plan != mode {
-                    eprintln!("Switching {key} to {}", mode.name());
+                    note(format_args!("Switching {key} to {}", mode.name()));
                     *plan = mode;
                 }
             } else {
-                eprintln!("Listening for {} with {key}", mode.name());
+                note(format_args!("Listening for {} with {key}", mode.name()));
                 *slot = Some(start(hub.clone(), dongles.clone(), mode, key, clock, timing.turns));
             }
         }
@@ -317,11 +318,11 @@ impl Session {
                 Ok(u) => {
                     if u.problem != self.problem {
                         self.problem = u.problem.clone();
-                        eprintln!("{}: {}", self.name, self.problem.as_deref().unwrap_or("connected"));
+                        note(format_args!("{}: {}", self.name, self.problem.as_deref().unwrap_or("connected")));
                     }
                     apply(u);
                 }
-                Err(e) => eprintln!("{}: {e:#}", self.name),
+                Err(e) => note(format_args!("{}: {e:#}", self.name)),
             }
             if self.stop.load(Ordering::Relaxed) || self.planned() != mode {
                 break;

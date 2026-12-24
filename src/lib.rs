@@ -2,6 +2,7 @@ pub mod access;
 pub mod aircraft;
 pub mod gain;
 pub mod launcher;
+pub mod log;
 pub mod map;
 pub mod presence;
 pub mod radio;

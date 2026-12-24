@@ -10,6 +10,7 @@ use anyhow::{Context, Result, anyhow, bail};
 use rtl_sdr_rs::{AsyncReadEvent, AsyncReadHandle, DeviceDescriptor, RtlSdr, TunerGain};
 
 use crate::gain::GainControl;
+use crate::log::note;
 
 const CHUNK_BYTES: usize = 128 * 1024;
 
@@ -146,11 +147,12 @@ impl Source {
         let Source::Dongle { reader, generation, tuning, gains, applied, .. } = self else { return };
         *tuning = new.clone();
         let Some(control) = reader.as_ref().map(|r| r.control_handle()) else { return };
-        let changed =
-            control.set_sample_rate(new.sample_rate_hz).and_then(|_| control.set_center_freq(new.frequency_hz));
+        let changed = persist("change band", || {
+            control.set_sample_rate(new.sample_rate_hz).and_then(|_| control.set_center_freq(new.frequency_hz))
+        });
         match changed {
-            Ok(latest) => *generation = latest,
-            Err(_) => *reader = None,
+            Some(latest) => *generation = latest,
+            None => *reader = None,
         }
         if let Some(control) = &tuning.control {
             let wanted = control.begin(gains);
@@ -164,9 +166,9 @@ impl Source {
             return;
         }
         let Some(control) = reader.as_ref().map(|r| r.control_handle()) else { return };
-        match control.set_tuner_gain(TunerGain::Manual(wanted)) {
-            Ok(latest) => (*generation, *applied) = (latest, Some(wanted)),
-            Err(_) => *reader = None,
+        match persist("change gain", || control.set_tuner_gain(TunerGain::Manual(wanted))) {
+            Some(latest) => (*generation, *applied) = (latest, Some(wanted)),
+            None => *reader = None,
         }
     }
 
@@ -249,6 +251,27 @@ impl Source {
     }
 }
 
+/// Tries a change to a running dongle a few times, as some Windows PCs refuse one now and then.
+/// Reopening the dongle instead would lose a second or more.
+fn persist<T, E: std::fmt::Display>(what: &str, mut change: impl FnMut() -> Result<T, E>) -> Option<T> {
+    const TRIES: u32 = 4;
+    for attempt in 1..=TRIES {
+        match change() {
+            Ok(done) => {
+                if attempt > 1 {
+                    note(format_args!("It worked on try {attempt}"));
+                }
+                return Some(done);
+            }
+            Err(e) => note(format_args!("Could not {what} (try {attempt} of {TRIES}): {e}")),
+        }
+        if attempt < TRIES {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+    None
+}
+
 /// Optionally saves raw samples for later replay.
 pub struct Recorder(Option<(File, PathBuf)>);
 
@@ -277,6 +300,21 @@ impl Recorder {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_refused_change_is_tried_again() {
+        let mut tries = 0;
+        let mut works_on = |n| {
+            tries = 0;
+            persist("test", || {
+                tries += 1;
+                if tries == n { Ok(tries) } else { Err("refused") }
+            })
+        };
+        assert_eq!(works_on(1), Some(1));
+        assert_eq!(works_on(3), Some(3));
+        assert_eq!(works_on(9), None);
+    }
 
     #[test]
     fn tells_dongles_with_the_same_serial_apart() {

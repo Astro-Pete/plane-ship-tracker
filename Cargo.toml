@@ -2,6 +2,9 @@
 name = "plane-ship-tracker"
 version = "0.1.0"
 edition = "2024"
+license = "GPL-3.0-only"
+repository = "https://github.com/Astro-Pete/plane-ship-tracker"
+publish = false
 description = "Receives and decodes aircraft (ADS-B) and ship (AIS) signals from RTL-SDR dongles"
 
 [dependencies]

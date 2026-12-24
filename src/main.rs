@@ -7,6 +7,7 @@ use clap::{Args, Parser, Subcommand};
 use plane_ship_tracker::access::{self, Access};
 use plane_ship_tracker::aircraft::{self, cpr::LatLon, demod::Demodulator, tracker::SharedTracker};
 use plane_ship_tracker::launcher;
+use plane_ship_tracker::log::note;
 use plane_ship_tracker::map::{self, Hub, SHIP_EXPIRY_S};
 use plane_ship_tracker::radio::{Gain, Recorder, Source, list_keyed};
 use plane_ship_tracker::receiver::{self, Updates};
@@ -269,7 +270,7 @@ fn serve_until_closed() -> Result<()> {
         .find_map(|port| map::serve(hub.clone(), port, Access::ThisComputer).ok())
         .context("ports 8080 to 8089 are all in use by other programs")?;
     station::run(&hub, Arc::new(UsbDongles), station::TIMING, || !hub.presence.abandoned());
-    eprintln!("Map page closed; stopping.");
+    note("Map page closed; stopping.");
     Ok(())
 }
 

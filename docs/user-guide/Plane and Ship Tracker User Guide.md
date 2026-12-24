@@ -2,8 +2,9 @@
 File: Plane and Ship Tracker User Guide.md
 Description: User guide for Plane and Ship Tracker (source of the PDF; tools/generate_user_guide_pdf.py builds it)
 Created: 2026-12-23 22:05 (UTC)
-Last modified: 2026-12-23 23:15 (UTC)
+Last modified: 2026-12-24 16:49 (UTC)
 Change log:
+  2026-12-24 16:49 - Public release: downloads, Mac section, tips (12.6), log location, licence
   2026-12-23 23:15 - Always-on network mode (section 5.5; also 5.4, 13, 14.2 and 14.3)
   2026-12-23 22:45 - Raspberry Pi (sections 1, 2.3, 5.1, 5.4)
   2026-12-23 22:30 - Screenshots of the map, details and table
@@ -64,22 +65,19 @@ Keep the antenna **upright**, as high as you can, and outside or by a window. He
 
 | | Mac | Windows | Linux |
 |---|---|---|---|
-| System | A recent macOS on Apple silicon | Windows 10 or 11, 64-bit | 64-bit Intel or AMD with Ubuntu 22.04 or newer, or a Raspberry Pi (section 5.4) |
+| System | A recent macOS, on Apple silicon or Intel | Windows 10 or 11, 64-bit | 64-bit Intel or AMD with Ubuntu 22.04 or newer, or a Raspberry Pi (section 5.4) |
 | Driver | None needed | WinUSB, installed once (section 3.2) | None, but `setup-linux.sh` once (section 5.2) |
-| Other | Built from source (section 4) | Ready-made download | Ready-made download |
+| Other | Ready-made download | Ready-made download | Ready-made download |
 
 You also need an internet connection for the background map, and for aircraft routes and owners. The radio signals are received without it.
 
 ## 3. Installing on Windows
 
-### 3.1 The Ready-Made Download
+### 3.1 The Download
 
-1. Sign in to GitHub and open the [Actions page](https://github.com/Astro-Pete/plane-ship-tracker/actions). The project is private, so you need an account with access to it.
-2. Click the newest run with a green tick.
-3. Under **Artifacts** at the bottom, download **plane-ship-tracker-windows-x64**.
-4. Unzip it, then unzip the file inside it, somewhere simple such as `C:\PlaneShipTracker`.
-
-GitHub deletes these downloads after a while. If there are none, open **Build** and choose **Run workflow** to make new ones.
+1. Open the [latest release](https://github.com/Astro-Pete/plane-ship-tracker/releases/latest) on GitHub. No account is needed.
+2. Under **Assets**, download **plane-ship-tracker-windows-x64.zip**.
+3. Right-click it, choose **Extract All**, and put the folder somewhere simple such as `C:\PlaneShipTracker`.
 
 ### 3.2 The WinUSB Driver (Once)
 
@@ -101,31 +99,39 @@ Double-click **plane-ship-tracker.exe**. Windows SmartScreen may warn about an u
 
 ## 4. Installing on a Mac
 
-There is no ready-made Mac download yet, so the app is built from its source code. No dongle driver is needed.
+No dongle driver is needed.
 
-### 4.1 One-Off Installs
+### 4.1 The Download
 
-1. **Xcode command line tools**: in Terminal run `xcode-select --install` and follow the prompts.
-2. **Rust**: from [rustup.rs](https://rustup.rs), run the install command it shows in Terminal and accept the defaults.
+1. Open the [latest release](https://github.com/Astro-Pete/plane-ship-tracker/releases/latest) on GitHub.
+2. Under **Assets**, download **plane-ship-tracker-macos.zip** and double-click it to unzip it.
+3. Drag **Plane and Ship Tracker** to **Applications**.
 
-### 4.2 Building the App
+### 4.2 Opening It the First Time
 
-In Terminal, in the project's folder:
+The app is not registered with Apple, so the Mac blocks it the first time.
+
+1. Open the app. When the Mac says it could not be checked, click **Done**, not **Move to Trash**.
+2. Open **System Settings > Privacy & Security** and scroll down to **Security**.
+3. Next to the message about Plane and Ship Tracker, click **Open Anyway**, and confirm.
+
+After that it opens normally. Only do this for a copy that you downloaded from the project's own page.
+
+### 4.3 Building It Yourself
+
+This needs the Xcode command line tools (`xcode-select --install`) and [Rust](https://rustup.rs). In the project's folder, run:
 
 ```
 ./scripts/build-mac-app.sh
 ```
 
-This makes **Plane and Ship Tracker.app** in the `dist` folder. Drag it to **Applications** and start it like any app. After a change to the code, build it again and replace the copy in Applications.
-
-The app is not notarised by Apple. It opens normally on the Mac that built it, but another Mac may refuse to open it.
+This makes **Plane and Ship Tracker.app** in the `dist` folder. A copy you built yourself opens without the steps in 4.2.
 
 ## 5. Installing on Linux or a Raspberry Pi
 
-### 5.1 The Ready-Made Download
+### 5.1 The Download
 
-1. Download **plane-ship-tracker-linux-x86_64** from GitHub, as in section 3.1.
-2. Unzip it, then unpack the file inside it:
+Download **plane-ship-tracker-linux-x86_64.tar.gz** from the [latest release](https://github.com/Astro-Pete/plane-ship-tracker/releases/latest), put it where you want to keep it, and unpack it there:
 
 ```
 tar xzf plane-ship-tracker-linux-x86_64.tar.gz
@@ -152,8 +158,8 @@ Linux has its own TV driver, which takes the dongle as soon as it is plugged in.
 
 Use a Raspberry Pi 4 or 5 with the **64-bit** Raspberry Pi OS (Bookworm or newer) and its desktop. To check, run `uname -m` and `ldd --version` in a terminal: they should show `aarch64`, and 2.35 or higher.
 
-1. Download **plane-ship-tracker-raspberry-pi** from GitHub, as in section 3.1.
-2. Unzip it, then unpack the file inside it and run the setup:
+1. Download **plane-ship-tracker-raspberry-pi.tar.gz** from the [latest release](https://github.com/Astro-Pete/plane-ship-tracker/releases/latest), and put it where you want to keep it.
+2. Unpack it there and run the setup:
 
 ```
 tar xzf plane-ship-tracker-raspberry-pi.tar.gz
@@ -167,7 +173,9 @@ The map opens in the Pi's own browser. To use the Pi without a screen and see th
 
 Use the official power supply: a dongle can drop out if the Pi is short of power.
 
-*Tested on a Raspberry Pi 5, on its own screen and from other devices.*
+A Pi 4 receives without trouble but can be slow at drawing the map on its own screen. Turning off **Dark map with the dark theme** in **Settings** helps, and viewing it from another device helps most.
+
+*Tested on a Raspberry Pi 4 and 5, on their own screens, and on the Pi 5 from other devices.*
 
 ### 5.5 Always On, for Your Whole Home
 
@@ -348,7 +356,7 @@ With two dongles plugged in, one receives aircraft and the other ships, all the 
 
 Dongles are told apart by serial number. Two with the same number still work, but they may change places when unplugged, so check that each has the right antenna.
 
-*This has been tested with one real dongle alongside a recording standing in for the second, but not yet with two real dongles.*
+*Two dongles have been tested with one real dongle alongside a recording standing in for the second, but not yet with two real dongles.*
 
 ## 12. Better Reception
 
@@ -413,9 +421,33 @@ If it still overloads at low gain, move the antenna away from the transmitter th
 - **Reception test** listens for a minute, then lists the messages, how many aircraft or ships were heard, and the furthest. Name each test to compare antennas or places. Traffic varies, so repeat it a few times.
 - **Antenna length** works out the best length and metal plate size for any frequency.
 
+### 12.6 Tips and Tricks
+
+**The antenna**
+
+- **A telescopic antenna that will not go down to 6.5 cm** can be set to **19.5 cm** for aircraft. By calculation it is as good for distant ones.
+- **For both with one antenna, do not go over 47 cm.** At 50 cm, aircraft reception drops sharply. If in doubt, go slightly shorter.
+- **Stand a single whip on metal.** A steel baking tray or a sheet about 30 cm square is plenty for aircraft and still helps with ships. A dipole does not need it.
+- **More lengths**, for other frequencies too, are in `Antenna lengths.txt`, which comes with the app.
+
+**Finding the best spot**
+
+- **Test one change at a time.** Run the **Reception test** a few times in each place with the same dongle, computer and antenna length, and give each test a name such as "loft" or "back room".
+- **For ships, choose the window facing the water**, even if another room is higher.
+- **To track down interference**, untick **Automatic** gain, then watch **Noise** on the **Signal** page while you move the antenna or switch things off. Tick it again afterwards.
+- **Move the computer, not the signal.** A Raspberry Pi beside the antenna with a long network or power cable loses nothing. A long antenna cable does.
+
+**Finding things**
+
+- **Search for a kind or a place**, such as `helicopter`, `airbus spain` or `fishing`.
+- **Sort the table by distance** to see how far you are reaching.
+- **A route that looks backwards** may be another leg of the same flight number. Compare **Track** with the direction of the destination: 90° is east, 180° south and 270° west.
+- **Start the app early for ships.** Names, types and destinations fill in over the first six minutes or so.
+- **On a phone**, add the page to your home screen to open it quickly (always-on mode, section 5.5).
+
 ## 13. Command-Line Tools
 
-These run in Terminal or a command prompt, in the app's folder. On Windows start each with `.\plane-ship-tracker.exe`, and on Linux with `./plane-ship-tracker`. On a Mac, use `cargo run --release --` in the project's folder.
+These run in Terminal or a command prompt, in the app's folder. On Windows start each with `.\plane-ship-tracker.exe`, and on Linux with `./plane-ship-tracker`. On a Mac, start each with `"/Applications/Plane and Ship Tracker.app/Contents/MacOS/plane-ship-tracker"`, quotation marks included.
 
 | Command | What it does |
 |---|---|
@@ -432,7 +464,7 @@ Useful options for `aircraft` and `ships`:
 |---|---|
 | `--device 47001234` | Uses the dongle with this serial number |
 | `--duration 420` | Stops after this many seconds |
-| `--gain 40` | Sets the gain in dB. The default, `max`, is usually best |
+| `--gain 40` | Sets the gain in dB. The default is `max`; try about 40 for ships if there is a lot of noise |
 | `--record file.iq` | Also saves the raw signal, about 290 MB a minute for aircraft and 185 for ships |
 | `--file file.iq` | Replays a recording instead of using a dongle |
 
@@ -445,10 +477,12 @@ In the aircraft table, press **s** to change the sort order and **q** to quit.
 | | Settings | Log |
 |---|---|---|
 | Mac | `~/Library/Application Support/plane-ship-tracker` | `~/Library/Logs/Plane and Ship Tracker.log` |
-| Windows | `%APPDATA%\plane-ship-tracker` | `%LOCALAPPDATA%\plane-ship-tracker` |
-| Linux | `~/.config/plane-ship-tracker` | `~/.local/share/plane-ship-tracker` |
+| Windows | `%APPDATA%\plane-ship-tracker` | In the app's own folder |
+| Linux | `~/.config/plane-ship-tracker` | In the app's own folder. In always-on mode: `journalctl -u plane-ship-tracker` |
 
 The settings are your location, what you last viewed, the gain, and which dongle does what. Delete the folder to start afresh.
+
+The log is called **Plane and Ship Tracker.log**. Each start begins a new one and keeps the one before as **Plane and Ship Tracker (previous).log**. If the app's folder cannot be written to, the log goes in `%LOCALAPPDATA%\plane-ship-tracker` on Windows or `~/.local/share/plane-ship-tracker` on Linux.
 
 ### 14.2 Privacy
 
@@ -465,7 +499,8 @@ The settings are your location, what you last viewed, the gain, and which dongle
 | "No dongle connected", or the dongle is not found | Unplug it and plug it back in, try another USB port, then run `devices` (section 13). On Windows, repeat section 3.2 |
 | "Could not open", or "interface is busy" | Close other SDR programs. Only one can use a dongle at a time |
 | "Permission denied" on Linux | Run `setup-linux.sh` (section 5.2) and replug the dongle |
-| "Reconnecting" keeps coming back | The dongle is dropping off USB. Try another port, another cable or a powered USB hub |
+| "Reconnecting" keeps coming back | Look in the log (section 14.1). "Lost the dongle" means it is dropping off USB: try another port, another cable or a powered USB hub. "Could not change band" means the dongle refused a change: please report it, with the log |
+| The Mac will not open the app | Follow section 4.2 |
 | Nothing is heard | Check that the antenna suits the button you chose, and move it higher or outside |
 | Aircraft are listed but not on the map | Not every aircraft sends its position. Others appear once two position messages arrive |
 | Ships show only as numbers | Wait six minutes for their names |
@@ -486,6 +521,10 @@ Plane and Ship Tracker decodes both signals with its own code, written in Rust. 
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) | The background map, by its contributors |
 | [adsbdb](https://www.adsbdb.com) | Aircraft routes, models and owners |
 
+**Licence:** Plane and Ship Tracker is free software under the [GNU General Public License, version 3](https://www.gnu.org/licenses/gpl-3.0.html). You may use, change and share it. If you pass on a changed version, you must share its source code under the same licence. It comes with no warranty. The licences of the libraries it includes are in `THIRD-PARTY-LICENSES.txt`.
+
+**Problems and ideas:** open an [issue on GitHub](https://github.com/Astro-Pete/plane-ship-tracker/issues), and attach the log if something went wrong.
+
 It is not affiliated with any of these projects, or with the makers of the dongles.
 
 ## 16. Change History
@@ -496,4 +535,5 @@ It is not affiliated with any of these projects, or with the makers of the dongl
 - One dongle, taking turns if you want both, or two at once.
 - Mac, Windows, Linux and Raspberry Pi.
 - Signal display with a waterfall, light and dark themes, reception test and antenna calculator.
+- Automatic gain, or a gain slider, for each band.
 - Always-on mode, for opening the map from other devices at home.
