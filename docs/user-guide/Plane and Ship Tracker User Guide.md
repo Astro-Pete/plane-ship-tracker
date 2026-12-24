@@ -226,9 +226,9 @@ Setting your location in **Tools** puts a house on the map, adds range rings and
 
 | Part | What it does |
 |---|---|
-| Toolbar | Opens **Map**, **Table** (section 10), **Signal** (section 12.2), **Tools** (section 12.3), **Device** and **Settings** (section 7.5). It is down the left, or along the bottom on a phone |
+| Toolbar | Opens **Map**, **Table** (section 10), **Signal** (section 12.2), **Tools** (section 12.4), **Device** and **Settings** (section 7.5). It is down the left, or along the bottom on a phone |
 | **Aircraft**, **Ships**, **Both** | Choose what to receive or show. With one dongle, **Both** takes turns (section 11) |
-| Signal meter | The strongest signal in the last second, in decibels above the noise. Click it for the signal display |
+| Signal meter | The strongest signal in the last second, in decibels above the noise. Click it for the signal display (section 12.3) |
 | Sun or moon | Changes between the light and dark themes |
 | Status line | How many have been heard, or what is wrong |
 | Filter box | Narrows down what is shown (section 9) |
@@ -269,7 +269,7 @@ The range rings are at 50, 100 and 150 nautical miles for aircraft, and 10, 20 a
 
 ### 7.5 Settings
 
-**Settings** slides out over whatever is showing. **Auto** follows your computer's light or dark theme. The switches show or hide tracks, names, your location, range rings and the colour key. These choices are kept in the browser, so each device has its own.
+**Settings** slides out over whatever is showing. **Auto** follows your computer's light or dark theme. The switches show or hide tracks, names, your location, range rings and the colour key. **Hold peaks for 10 seconds** steadies the signal meter (section 12.3). These choices are kept in the browser, so each device has its own.
 
 ## 8. Details
 
@@ -366,7 +366,26 @@ Dongles are told apart by serial number. Two with the same number still work, bu
 
 **Colour range** changes how strong a signal must be to look bright. **Pause** holds the picture still. With one dongle on **Both**, each band waits while the other has its turn.
 
-### 12.3 Tools
+### 12.3 Reading the Signal Meter
+
+The meter at the top shows the strongest signal in the last second, in decibels above the noise.
+
+**With ships it rises and falls. This is normal.** Each transmission lasts about 1/40 of a second, and there can be seconds of silence in between:
+
+| Transmitting | How often |
+|---|---|
+| Moving ship | Usually every 2 to 10 seconds |
+| Moored or anchored ship | About every 3 minutes |
+| Aircraft | Several times a second, so the meter looks steadier |
+
+- **How high it jumps** depends on the ship. A nearby one with a clear path reads high; a distant or low-powered one reads low.
+- **Each bar in the waterfall** on channel A or B is one transmission, and the meter should jump as it appears.
+- **On Both with one dongle**, the meter also changes as the dongle swaps between aircraft and ships.
+- **To steady it**, turn on **Hold peaks for 10 seconds** in **Settings**. The number and an amber bar then show the recent peak, and the green bars show the signal now.
+
+**To compare antennas with ships**, look at how high the peaks go and how many bars appear, not at one reading. The reception test is better still, but one minute is short for ships, so run it several times.
+
+### 12.4 Tools
 
 - **Reception test** listens for a minute, then lists the messages, how many aircraft or ships were heard, and the furthest. Name each test to compare antennas or places. Traffic varies, so repeat it a few times.
 - **Antenna length** works out the best length and metal plate size for any frequency.

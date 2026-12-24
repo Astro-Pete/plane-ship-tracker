@@ -33,7 +33,7 @@
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
-  body { margin: 0; height: 100vh; height: 100dvh; display: grid; grid: 54px minmax(0, 1fr) / 86px 320px minmax(0, 1fr);
+  body { margin: 0; height: 100vh; height: 100dvh; display: grid; grid: 76px minmax(0, 1fr) / 86px 320px minmax(0, 1fr);
     grid-template-areas: 'top top top' 'rail side main'; font: 14px/1.45 system-ui, sans-serif; color: var(--text); background: var(--page); }
   body:is([data-view=signal], [data-view=tools], [data-view=device]) { grid-template-columns: 86px 0 minmax(0, 1fr); }
   body:is([data-view=signal], [data-view=tools], [data-view=device]) aside { display: none; }
@@ -47,7 +47,7 @@
 
   /* Top bar */
   #top { grid-area: top; display: flex; align-items: center; gap: 10px; padding: 0 12px; background: var(--panel); border-bottom: 1px solid var(--line); }
-  #top img { width: 32px; height: 32px; }
+  #top img { flex: none; width: 64px; height: 64px; }
   #brand { font-size: 15px; font-weight: 750; white-space: nowrap; }
   #brand span { color: var(--brand); }
   #title { margin: 0 auto 0 0; padding-left: 11px; border-left: 1px solid var(--line); font-size: 17px; line-height: 26px; }
@@ -62,6 +62,7 @@
   #meter i { width: 4px; border-radius: 1px; background: var(--muted); opacity: .35; }
   #meter i.on { background: var(--good); opacity: 1; }
   #meter.strong i.on { background: var(--caution); }
+  #meter i.held { background: var(--caution); opacity: 1; }
 
   /* Buttons */
   .segments { display: inline-flex; padding: 3px; gap: 2px; border-radius: 18px; background: var(--field); border: 1px solid var(--line); }
@@ -222,8 +223,9 @@
 
   @media (max-width: 900px) { #brand { display: none; } #signalPanels.two { grid-template-columns: 1fr; height: auto; } #signalPanels.two .band { height: 440px; } }
   @media (max-width: 700px) {
-    body, body:is([data-view=signal], [data-view=tools], [data-view=device]) { grid: 54px minmax(0, 1fr) auto 62px / 100%; grid-template-areas: 'top' 'main' 'side' 'rail'; }
+    body, body:is([data-view=signal], [data-view=tools], [data-view=device]) { grid: 62px minmax(0, 1fr) auto 62px / 100%; grid-template-areas: 'top' 'main' 'side' 'rail'; }
     #top { gap: 7px; padding: 0 8px; }
+    #top img { width: 52px; height: 52px; }
     #title, #live, #meter b { display: none; }
     #mode { margin-right: auto; }
     .segments button { padding: 0 10px; }
@@ -309,6 +311,8 @@
     <label class="switch">My location<input type="checkbox" role="switch" data-pref="home"></label>
     <label class="switch">Range rings<input type="checkbox" role="switch" data-pref="rings"></label>
     <label class="switch">Colour key<input type="checkbox" role="switch" data-pref="legend"></label>
+    <h3 class="caps">Signal meter</h3>
+    <label class="switch">Hold peaks for 10 seconds<input type="checkbox" role="switch" data-pref="hold"></label>
   </section>
   <div id="hint" role="status" hidden></div>
 </main>
@@ -1095,7 +1099,7 @@ $('mode').onclick = async e => {
 };
 
 // ---- Preferences, kept in this browser ----
-const prefs = { theme: 'auto', darkMap: true, tracks: true, names: true, home: true, rings: true, legend: true, range: 30 };
+const prefs = { theme: 'auto', darkMap: true, tracks: true, names: true, home: true, rings: true, legend: true, hold: false, range: 30 };
 try { Object.assign(prefs, JSON.parse(localStorage.getItem('preferences'))); } catch { /* Storage is unavailable or damaged. */ }
 const systemDark = matchMedia('(prefers-color-scheme: dark)');
 const isDark = () => prefs.theme === 'dark' || prefs.theme === 'auto' && systemDark.matches;
@@ -1319,14 +1323,29 @@ function countMessages(data) {
   if (seconds > 0) for (const kind in fresh) rates[kind] = (rates[kind] ?? 0) * .6 + fresh[kind] / seconds * .4;
   return fresh;
 }
+// Recent meter readings, for holding the peak: ships transmit in short, scattered bursts.
+let readings = [], readingsOf = '';
+function peakOf(above) {
+  const now = performance.now(), of = kindsShown().join();
+  if (of !== readingsOf) { readings = []; readingsOf = of; }
+  readings = readings.filter(r => now - r.at < 10000);
+  readings.push({ at: now, above });
+  return Math.max(...readings.map(r => r.above));
+}
 function drawMeter(signal) {
   const heard = kindsShown().map(kind => signal?.[kind]).filter(Boolean);
   $('meter').hidden = !heard.length;
   if (!heard.length) return;
   const above = Math.max(...heard.map(s => s.above_db));
-  [6, 10, 15, 22, 30].forEach((level, i) => $('meter').querySelectorAll('i')[i].classList.toggle('on', above >= level));
+  const peak = peakOf(above), shown = prefs.hold ? peak : above;
+  const levels = [6, 10, 15, 22, 30], held = levels.findLastIndex(level => peak >= level);
+  $('meter').querySelectorAll('i').forEach((bar, i) => {
+    bar.classList.toggle('on', above >= levels[i]);
+    bar.classList.toggle('held', prefs.hold && i === held && above < levels[i]);
+  });
+  $('meter').title = `Strongest signal in the last ${prefs.hold ? '10 seconds' : 'second'}. Click for the signal display.`;
   $('meter').classList.toggle('strong', heard.some(s => s.clipped > .01));
-  $('meter').querySelector('b').textContent = above.toFixed(0) + ' dB';
+  $('meter').querySelector('b').textContent = shown.toFixed(0) + ' dB';
 }
 
 // ---- Device page ----
