@@ -167,7 +167,7 @@ The map opens in the Pi's own browser. To use the Pi without a screen and see th
 
 Use the official power supply: a dongle can drop out if the Pi is short of power.
 
-*The Raspberry Pi version is built and tested automatically on a 64-bit ARM computer, but has not yet been tried on a Pi.*
+*Tested on a Raspberry Pi 5, on its own screen and from other devices.*
 
 ### 5.5 Always On, for Your Whole Home
 
@@ -206,14 +206,14 @@ On a Mac or Windows PC, the `share` command (section 13) does the same for as lo
 ### 6.2 The First Time
 
 1. Fit the right antenna, plug in the dongle and open the app.
-2. Click **Aircraft** or **Ships** at the top left, to match the antenna.
-3. Click **Set my location**, then click the map where your antenna is.
+2. Click **Aircraft** or **Ships** at the top, to match the antenna.
+3. Open **Tools**, click **Set my location**, then click the map where your antenna is.
 
 Aircraft usually appear within seconds. Ships take longer: moored ones may send their position only every three minutes, and **names arrive only every six minutes**, so a ship first shows as a number.
 
 ### 6.3 Your Location
 
-Setting your location adds range rings to the map and fills in every distance. It is saved on your computer for next time.
+Setting your location in **Tools** puts a house on the map, adds range rings and fills in every distance. It is saved on your computer for next time.
 
 - **Move my location** lets you click a new place. Press **Esc** to cancel.
 - **Remove** forgets it.
@@ -222,17 +222,18 @@ Setting your location adds range rings to the map and fills in every distance. I
 
 ### 7.1 The Window
 
-![The live map: controls and the list on the left, aircraft with their tracks on the map.](assets/map-aircraft.jpg)
+![The live map, with the list on the left and aircraft with their tracks. This picture shows the earlier layout.](assets/map-aircraft.jpg)
 
 | Part | What it does |
 |---|---|
+| Toolbar | Opens **Map**, **Table** (section 10), **Signal** (section 12.2), **Tools** (section 12.3), **Device** and **Settings** (section 7.5). It is down the left, or along the bottom on a phone |
 | **Aircraft**, **Ships**, **Both** | Choose what to receive or show. With one dongle, **Both** takes turns (section 11) |
-| **Show table** | Swaps the map for a table of everything (section 10) |
+| Signal meter | The strongest signal in the last second, in decibels above the noise. Click it for the signal display |
+| Sun or moon | Changes between the light and dark themes |
 | Status line | How many have been heard, or what is wrong |
 | Filter box | Narrows down what is shown (section 9) |
 | List | Everything heard. Click one to select it and centre the map on it |
 | Details | Everything known about the one selected (section 8) |
-| Top right of the map | Switches tracks, and your location and range rings, on or off |
 
 ### 7.2 Aircraft
 
@@ -250,7 +251,7 @@ An aircraft is removed two minutes after it was last heard.
 
 ### 7.3 Ships
 
-![Ships in and around a harbour. The selected cargo ship is leaving, with its track behind it.](assets/map-ships.jpg)
+![Ships in and around a harbour. The selected cargo ship is leaving, with its track behind it. This picture shows the earlier layout.](assets/map-ships.jpg)
 
 Ships are coloured by type: cargo green, tankers red, passenger ships blue, fishing boats orange, tugs and service vessels teal, sailing and pleasure boats purple, high-speed craft yellow, and others grey.
 
@@ -266,9 +267,13 @@ A line shows where each one has been since the app first heard its position. Tra
 
 The range rings are at 50, 100 and 150 nautical miles for aircraft, and 10, 20 and 30 for ships.
 
+### 7.5 Settings
+
+**Settings** slides out over whatever is showing. **Auto** follows your computer's light or dark theme. The switches show or hide tracks, names, your location, range rings and the colour key. These choices are kept in the browser, so each device has its own.
+
 ## 8. Details
 
-Click an aircraft or ship, on the map or in the list, to see its details at the bottom left. Click it again to close them.
+Click an aircraft or ship, on the map or in the list, to see its details beside the map. Click it again to close them.
 
 ### 8.1 Aircraft
 
@@ -305,7 +310,7 @@ Click **More filters** for separate boxes, which can be combined:
 
 ## 10. The Table
 
-Click **Show table** to see every value for everything heard, and **Show map** to go back.
+Click **Table** in the toolbar to see every value for everything heard, and **Map** to go back.
 
 ![The aircraft table, sorted by callsign.](assets/table-aircraft.png)
 
@@ -329,9 +334,9 @@ Click **Both**, and the dongle takes turns: 10 seconds on aircraft, then 20 on s
 
 ### 11.2 With Two Dongles
 
-With two dongles plugged in, one receives aircraft and the other ships, all the time. There is nothing to set up: click **Both** to see them together. The page shows which dongle is doing what.
+With two dongles plugged in, one receives aircraft and the other ships, all the time. There is nothing to set up: click **Both** to see them together. **Device** shows which dongle is doing what.
 
-- **If the antennas are the wrong way round**, click **Swap dongles**. The choice is remembered.
+- **If the antennas are the wrong way round**, open **Device** and click **Swap dongles**. The choice is remembered.
 - **You can add the second dongle at any time**, while the app is running.
 - **If one drops out**, the other carries on. After 30 seconds without it, the app goes back to working with one.
 
@@ -341,16 +346,30 @@ Dongles are told apart by serial number. Two with the same number still work, bu
 
 ## 12. Better Reception
 
+### 12.1 The Antenna
+
 - **Height comes first.** These signals travel in straight lines, so hills and buildings block them. An upstairs window beats a desk, and outside beats both.
 - **Use the right antenna.** The wrong one may still pick up a few strong signals, but far fewer.
 - **Keep the antenna cable short**, and use a USB extension to move the dongle closer to the antenna instead.
 - **Keep away from** computers, USB 3 drives and power supplies, which make radio noise.
 
-To compare two antennas, run this with each and compare the totals it prints at the end. Traffic varies, so repeat it a few times. Close the map first, as only one program can use a dongle.
+### 12.2 The Signal Display
 
-```
-plane-ship-tracker aircraft --plain --duration 60
-```
+**Signal** shows what the dongle is hearing, ten times a second. It is the quickest way to see whether an antenna is working.
+
+- **The upper graph** is strength across the band. Blue is the average, and orange holds the peaks for a moment.
+- **The waterfall** below shows the last 30 seconds of listening, newest at the top. Stronger signals are brighter.
+- **Aircraft** appear as scattered short dashes around 1090 MHz.
+- **Ships** appear as short bars on two channels, marked A and B.
+- **A steady vertical line** is usually interference from something nearby, such as a computer or power supply.
+- **Overload** means signals are too strong for the dongle. Move the antenna away from the transmitter.
+
+**Colour range** changes how strong a signal must be to look bright. **Pause** holds the picture still. With one dongle on **Both**, each band waits while the other has its turn.
+
+### 12.3 Tools
+
+- **Reception test** listens for a minute, then lists the messages, how many aircraft or ships were heard, and the furthest. Name each test to compare antennas or places. Traffic varies, so repeat it a few times.
+- **Antenna length** works out the best length and metal plate size for any frequency.
 
 ## 13. Command-Line Tools
 
@@ -434,4 +453,5 @@ It is not affiliated with any of these projects, or with the makers of the dongl
 - First version: aircraft and ships on a live map, with tracks, details, filters and a table.
 - One dongle, taking turns if you want both, or two at once.
 - Mac, Windows, Linux and Raspberry Pi.
+- Signal display with a waterfall, light and dark themes, reception test and antenna calculator.
 - Always-on mode, for opening the map from other devices at home.

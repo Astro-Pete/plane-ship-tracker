@@ -15,6 +15,7 @@ use crate::aircraft;
 use crate::presence::Presence;
 use crate::settings::{self, Jobs, Mode, Settings};
 use crate::ships;
+use crate::spectrum::Monitor;
 
 const PAGE: &str = include_str!("../assets/map.html");
 const ICON: &[u8] = include_bytes!("../assets/icon-256.png");
@@ -38,6 +39,9 @@ pub struct Hub {
     pub receiving: Mutex<Jobs>,
     /// What a dongle that is taking turns is receiving at the moment.
     pub turn: Mutex<Option<Mode>>,
+    /// The signal on each band.
+    pub aircraft_signal: Arc<Monitor>,
+    pub ships_signal: Arc<Monitor>,
     pub settings: Settings,
     pub presence: Arc<Presence>,
 }
@@ -53,6 +57,8 @@ impl Hub {
             jobs: Mutex::new(settings.load_jobs()),
             receiving: Mutex::default(),
             turn: Mutex::default(),
+            aircraft_signal: Arc::new(aircraft::monitor()),
+            ships_signal: Arc::new(ships::monitor()),
             settings,
             presence: Arc::default(),
         }
@@ -187,9 +193,20 @@ fn respond(hub: &Hub, url: &str) -> Reply {
         "/icon.png" => (200, "image/png", String::new()),
         "/api/identity" => (200, "text/plain", IDENTITY.into()),
         "/api/state" => (200, JSON, state(hub).to_string()),
+        "/api/spectrum" => (200, JSON, spectrum(hub, url).to_string()),
         "/api/trails" => (200, JSON, trails(hub).to_string()),
         _ => (404, "text/plain", "Not found".into()),
     }
+}
+
+/// For example /api/spectrum?of=ships&after=120
+fn spectrum(hub: &Hub, url: &str) -> Value {
+    let option = |name: &str| {
+        let (_, query) = url.split_once('?')?;
+        query.split('&').find_map(|part| part.strip_prefix(name)?.strip_prefix('='))
+    };
+    let monitor = if option("of") == Some("ships") { &hub.ships_signal } else { &hub.aircraft_signal };
+    monitor.rows_after(option("after").and_then(|n| n.parse().ok()).unwrap_or(0))
 }
 
 fn state(hub: &Hub) -> Value {
@@ -224,8 +241,10 @@ fn state(hub: &Hub) -> Value {
         "switchable": hub.switchable,
         // Set only when each kind has its own dongle.
         "dongles": hub.two_dongles().then(|| json!({ "aircraft": receiving.aircraft, "ships": receiving.ships })),
+        "receiving": { "aircraft": receiving.aircraft, "ships": receiving.ships },
         // What one dongle is receiving at the moment, if it is taking turns.
         "turn": hub.turn.lock().unwrap().map(Mode::name),
+        "signal": { "aircraft": hub.aircraft_signal.summary(), "ships": hub.ships_signal.summary() },
         "now": now,
         "problem": (!problem.is_empty()).then_some(problem),
         "receiver": receiver.map(|r| [r.lat, r.lon]),

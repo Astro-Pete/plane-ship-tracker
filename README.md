@@ -20,7 +20,7 @@ it is running just opens another map page.
 
 ### One dongle or two
 
-With one dongle, **Aircraft** and **Ships** at the top left choose what to receive.
+With one dongle, **Aircraft** and **Ships** at the top choose what to receive.
 Each has its own best antenna, so change that too. **Both** takes turns: 10 seconds on aircraft,
 then 20 on ships. Everything heard stays listed between turns, and aircraft are moved along their
 last known course until they are heard again, for up to a minute. One antenna about 47 cm long
@@ -29,7 +29,7 @@ used last.
 
 With two dongles, one receives aircraft and the other ships, all the time. **Both**
 shows them together, and the page shows which dongle does what. If the antennas are the other way round, click
-**Swap dongles**; the choice is remembered. A second dongle can be plugged in at any time. If one
+**Swap dongles** on the **Device** page; the choice is remembered. A second dongle can be plugged in at any time. If one
 drops out, the other carries on, and after 30 seconds without it the app goes back to working with
 one.
 
@@ -57,8 +57,8 @@ powershell -ExecutionPolicy Bypass -File scripts\build-windows.ps1
 ```
 
 They work like the Mac app: the map opens in your browser, and the tracker stops when you close it.
-All are tested automatically. Windows and Linux have also been used with a dongle; the Raspberry
-Pi version has not yet been tried on a Pi.
+All are tested automatically. Windows, Linux and a Raspberry Pi 5 have also been
+used with a dongle.
 
 **Windows:** the dongle needs the WinUSB driver. Run [Zadig](https://zadig.akeo.ie), tick
 **Options > List All Devices**, choose **Bulk-In, Interface (Interface 0)** and install **WinUSB**.
@@ -114,7 +114,7 @@ OpenStreetMap background, and is only reachable from this computer. Use `--port`
 8080 is taken. Colours show altitude; click an aircraft for
 its details. Lines show where each one has been since it was first picked up.
 
-To mark your receiver, click **Set my location** and then the map. It adds 50, 100 and
+To mark your receiver, open **Tools**, click **Set my location** and then the map. It adds 50, 100 and
 150 nm range rings, fills in distances, and is remembered for next time (in
 `~/Library/Application Support/plane-ship-tracker/receiver.json`).
 
@@ -135,9 +135,13 @@ Filter by anything in the search box, or open **More filters** for callsign, air
 destination, aircraft type, kind, registration, owner, squawk and altitude. Airports match on
 city, code or country. Filters apply to the map, the side list and the table.
 
-**Show table** replaces the map with every value for every aircraft. Click a heading to sort.
+The toolbar opens:
 
-Switches at the top right show or hide tracks and your location.
+- **Table**: every value for every aircraft. Click a heading to sort.
+- **Signal**: a live spectrum and waterfall, to see what the antenna is picking up.
+- **Tools**: your location, a one-minute reception test and an antenna length calculator.
+- **Device**: the dongle in use and what it is doing.
+- **Settings**: light or dark theme, and what the map shows. Kept separately in each browser.
 
 The same page shows ships when started as an app, coloured by type, with 10, 20 and 30 nm rings and
 their own filters (name, type, status, destination, callsign, MMSI, station and speed). Zoom in
@@ -200,6 +204,7 @@ app keeps running and reconnects when it returns.
 - `src/ui.rs`: live table
 - `vendor/`: two USB libraries with fixes for Windows and Linux
 - `src/settings.rs`: saved receiver location, view and dongle choices
+- `src/spectrum.rs`: measures the band for the signal display, while a page is open
 - `src/station.rs`: shares out one or two dongles
 - `src/launcher.rs`, `src/presence.rs`: starting by double-click, and stopping when the page closes
 - `src/map.rs`, `assets/map.html`: map server and page

@@ -9,109 +9,258 @@
   integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
   integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+  // Before anything is drawn, so that the page does not flash.
+  try {
+    const { theme } = JSON.parse(localStorage.getItem('preferences')) || {};
+    if (theme === 'dark' || theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.dataset.theme = 'dark';
+  } catch { /* The page sorts it out later. */ }
+</script>
 <style>
+  :root {
+    --page: #f2f5f9; --panel: #fff; --field: #eef2f7; --raised: #e2e8f0; --line: #d9e1ea;
+    --text: #13202d; --muted: #566575; --accent: #1f63e0; --on-accent: #fff; --tint: #1f63e01c;
+    --good: #1c8a48; --bad: #c81e4a; --caution: #9a4a00; --brand: #d9730d;
+    --shadow: 0 1px 2px #0000000f, 0 4px 16px #00000012; --round: 14px;
+    color-scheme: light;
+  }
+  :root[data-theme=dark] {
+    --page: #0b1219; --panel: #131c25; --field: #1a2531; --raised: #243241; --line: #263544;
+    --text: #e6edf3; --muted: #92a2b1; --accent: #5e92ff; --on-accent: #06142c; --tint: #5e92ff26;
+    --good: #43c472; --bad: #ff6388; --caution: #ffb067; --brand: #ff9f43;
+    --shadow: 0 1px 2px #0006, 0 4px 18px #0006;
+    color-scheme: dark;
+  }
   * { box-sizing: border-box; }
-  body { margin: 0; height: 100vh; display: flex; font: 14px/1.4 system-ui, sans-serif; color: #1b2733; }
-  aside { width: 300px; flex: none; display: flex; flex-direction: column; border-right: 1px solid #cfd6dd; background: #fff; }
-  header { padding: 12px 14px; border-bottom: 1px solid #cfd6dd; }
-  h1 { font-size: 16px; margin: 0; }
-  #status { color: #52606d; }
-  #status.lost { color: #b00020; font-weight: 600; }
-  #location { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-  .button { font: inherit; padding: 4px 10px; border: 1px solid #9aa5b1; border-radius: 4px; background: #fff; color: inherit; cursor: pointer; }
-  .button:hover { background: #f3f6f9; }
-  .button[aria-pressed=true] { background: #1a66c2; border-color: #1a66c2; color: #fff; }
-  #hint { margin-top: 6px; }
-  .placing, .placing .leaflet-interactive { cursor: crosshair !important; }
-  #list { flex: 1; overflow-y: auto; }
-  #list button { display: grid; grid-template-columns: 20px 1fr auto auto; gap: 8px; align-items: center; width: 100%;
-    padding: 7px 14px; border: 0; border-bottom: 1px solid #edf0f3; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
-  #list button:hover { background: #f3f6f9; }
-  #list button:focus-visible { outline: 2px solid #1a66c2; outline-offset: -2px; }
-  #list button.selected { background: #dfeaf6; }
-  #list button.nofix { color: #6b7785; }
-  #list button.emergency b { color: #b00020; }
-  #list span { font-variant-numeric: tabular-nums; }
-  #list .kind svg { display: block; width: 20px; height: 20px; }
-  #list .nofix .kind { opacity: .4; }
-  #details { border-top: 1px solid #cfd6dd; padding: 12px 14px; max-height: 65%; overflow-y: auto; flex: none; }
-  #details p { margin: 6px 0 0; font-size: 12px; color: #52606d; }
-  #details p.warning { color: #8a4b00; }
-  #details a { color: #1a66c2; }
-  #details h2 { font-size: 15px; margin: 0 0 6px; }
-  #details dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 0; }
-  #details dt { color: #52606d; }
-  #details dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
-  #filters { padding: 10px 14px; border-bottom: 1px solid #cfd6dd; }
-  #filters input, #filters select { font: inherit; width: 100%; min-width: 0; padding: 4px 7px; border: 1px solid #9aa5b1; border-radius: 4px; background: #fff; color: inherit; }
-  #filters summary { margin-top: 8px; cursor: pointer; color: #1a66c2; }
-  #filters .fields { display: grid; grid-template-columns: auto 1fr; gap: 5px 10px; align-items: center; margin-top: 8px; }
+  [hidden] { display: none !important; }
+  body { margin: 0; height: 100vh; height: 100dvh; display: grid; grid: 54px minmax(0, 1fr) / 86px 320px minmax(0, 1fr);
+    grid-template-areas: 'top top top' 'rail side main'; font: 14px/1.45 system-ui, sans-serif; color: var(--text); background: var(--page); }
+  body:is([data-view=signal], [data-view=tools], [data-view=device]) { grid-template-columns: 86px 0 minmax(0, 1fr); }
+  body:is([data-view=signal], [data-view=tools], [data-view=device]) aside { display: none; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  button:disabled { cursor: default; opacity: .5; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  h2 { margin: 0; font-size: 16px; }
+  .caps { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  svg.line { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Top bar */
+  #top { grid-area: top; display: flex; align-items: center; gap: 10px; padding: 0 12px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  #top img { width: 32px; height: 32px; }
+  #brand { font-size: 15px; font-weight: 750; white-space: nowrap; }
+  #brand span { color: var(--brand); }
+  #title { margin: 0 auto 0 0; padding-left: 11px; border-left: 1px solid var(--line); font-size: 17px; line-height: 26px; }
+  .pill { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 13px; border: 1px solid var(--line); border-radius: 18px;
+    background: var(--field); font-size: 13px; font-weight: 600; white-space: nowrap; }
+  button.pill:hover, .round:hover { background: var(--raised); }
+  .round { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--field); }
+  #live::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  #live { color: var(--good); }
+  #live.lost { color: var(--bad); }
+  #meter span { display: flex; align-items: flex-end; gap: 2px; height: 15px; }
+  #meter i { width: 4px; border-radius: 1px; background: var(--muted); opacity: .35; }
+  #meter i.on { background: var(--good); opacity: 1; }
+  #meter.strong i.on { background: var(--caution); }
+
+  /* Buttons */
+  .segments { display: inline-flex; padding: 3px; gap: 2px; border-radius: 18px; background: var(--field); border: 1px solid var(--line); }
+  .segments button { min-height: 28px; padding: 0 13px; border: 0; border-radius: 14px; background: none; color: var(--muted); font-size: 13px; font-weight: 600; }
+  .segments button:hover { color: var(--text); }
+  .segments button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); }
+  .button { min-height: 38px; padding: 6px 15px; border: 1px solid var(--line); border-radius: 11px; background: var(--panel); font-weight: 600; }
+  .button:hover:enabled { background: var(--field); }
+  .button.main, .button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .button.main:hover:enabled { background: var(--accent); filter: brightness(1.08); }
+  input:not([type=checkbox], [type=range]), select { width: 100%; min-width: 0; min-height: 36px; padding: 5px 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--field); }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+
+  /* Toolbar */
+  #rail { grid-area: rail; display: flex; flex-direction: column; gap: 10px; padding: 14px 6px; background: var(--panel); border-right: 1px solid var(--line); overflow-y: auto; }
+  #rail button { display: grid; justify-items: center; gap: 4px; padding: 4px 0; border: 0; border-radius: 12px; background: none; color: var(--muted); font-size: 12px; font-weight: 650; }
+  #rail button svg { box-sizing: content-box; padding: 5px 18px; border-radius: 16px; }
+  #rail button:hover svg { background: var(--field); }
+  #rail button[aria-current=page], #rail button[aria-expanded=true] { color: var(--accent); }
+  #rail button[aria-current=page] svg, #rail button[aria-expanded=true] svg { background: var(--tint); }
+  #rail .last { margin-top: auto; }
+
+  /* Side panel */
+  aside { grid-area: side; min-height: 0; display: flex; flex-direction: column; background: var(--panel); border-right: 1px solid var(--line); }
+  #status { padding: 12px 14px 0; color: var(--muted); font-size: 13px; }
+  #status.lost { color: var(--bad); font-weight: 600; }
+  #filters { padding: 10px 14px 12px; border-bottom: 1px solid var(--line); }
+  #filters input[name=any] { min-height: 42px; padding-left: 16px; border-radius: 21px; }
+  #filters summary { width: max-content; margin-top: 9px; cursor: pointer; color: var(--accent); font-weight: 600; }
+  #filters .fields { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; margin-top: 9px; }
   #filters .range { display: flex; gap: 6px; align-items: center; }
-  #filterResult { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; }
-  #filterResult[hidden] { display: none; }
-  #empty { padding: 14px; color: #52606d; }
-  main { flex: 1; min-width: 0; min-height: 0; position: relative; }
-  #map { position: absolute; inset: 0; }
-  /* The table covers the map rather than replacing it, so the map keeps its place. */
-  #table { position: absolute; inset: 0; z-index: 2000; overflow: auto; background: #fff; }
-  #table table { border-collapse: separate; border-spacing: 0; white-space: nowrap; font-size: 13px; }
-  #table th { position: sticky; top: 0; z-index: 1; padding: 0; background: #eef2f6; border-bottom: 1px solid #cfd6dd; text-align: left; }
-  #table th button { width: 100%; padding: 8px 10px; border: 0; background: none; font: inherit; font-weight: 600; color: inherit; text-align: inherit; cursor: pointer; }
-  #table th button:hover { background: #dfe6ee; }
-  #table td { padding: 6px 10px; border-bottom: 1px solid #edf0f3; background: #fff; }
-  #table .number { text-align: right; font-variant-numeric: tabular-nums; }
-  #table th:first-child, #table td:first-child { position: sticky; left: 0; border-right: 1px solid #cfd6dd; }
-  #table th:first-child { z-index: 2; }
-  #table td button { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: inherit; cursor: pointer; }
-  #table tbody tr { cursor: pointer; }
-  #table tr:hover td { background: #f3f6f9; }
-  #table tr.selected td { background: #dfeaf6; }
-  #table tr.stale td { color: #6b7785; }
-  #table tr.emergency td { color: #b00020; }
-  #table button:focus-visible { outline: 2px solid #1a66c2; outline-offset: -2px; }
-  #view { float: right; }
-  #mode { display: inline-flex; margin-bottom: 6px; }
-  #mode[hidden] { display: none; }
-  #mode .button { border-radius: 0; }
-  #mode .button:first-child { border-radius: 4px 0 0 4px; }
-  #mode .button { padding: 5px 8px; }
-  #mode .button:not(:first-child) { border-left: 0; }
-  #mode .button:last-child { border-radius: 0 4px 4px 0; }
-  #dongles { margin: 6px 0; color: #5a6570; font-size: 12px; overflow-wrap: anywhere; }
-  #dongles[hidden] { display: none; }
-  #swap { margin-top: 4px; }
-  .uncluttered .name.ship:not(.chosen) { display: none; }
-  .legend .keys { display: grid; grid-template-columns: auto auto; gap: 2px 12px; justify-content: start; }
-  .legend .keys span::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; background: var(--key); }
-  body.table #list, body.table #location { display: none; }
-  body.table #details { flex: 0 1 auto; max-height: none; border-top: 0; }
-  .plane { background: none; border: 0; }
-  .plane svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  #filterResult { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 9px; }
+  #filterResult .button { min-height: 30px; padding: 2px 12px; }
+  #list { flex: 1; overflow-y: auto; padding: 6px; }
+  #list button { display: grid; grid-template-columns: 22px 1fr auto auto; gap: 9px; align-items: center; width: 100%;
+    padding: 8px; border: 0; border-radius: 10px; background: none; text-align: left; }
+  #list button:hover { background: var(--field); }
+  #list button:focus-visible { outline-offset: -2px; }
+  #list button.selected { background: var(--tint); }
+  #list button.nofix { color: var(--muted); }
+  #list button.emergency b { color: var(--bad); }
+  #list b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #list span { font-variant-numeric: tabular-nums; }
+  #list .kind svg { display: block; width: 22px; height: 22px; }
+  #list .nofix .kind { opacity: .4; }
+  #empty { padding: 12px; color: var(--muted); }
+  #details { flex: none; max-height: 62%; margin: 0 8px 8px; padding: 12px 14px; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--round); background: var(--field); }
+  #details p { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
+  #details p.warning { color: var(--caution); }
+  a { color: var(--accent); }
+  #details h2 { margin-bottom: 7px; }
+  .facts { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0; }
+  .facts dt { color: var(--muted); }
+  .facts dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+  /* Map */
+  main { grid-area: main; min-width: 0; min-height: 0; position: relative; overflow: hidden; }
+  #map { position: absolute; inset: 0; background: var(--page); }
+  .placing, .placing .leaflet-interactive { cursor: crosshair !important; }
+  #hint { position: absolute; z-index: 3500; top: 14px; left: 50%; translate: -50%; width: max-content; max-width: calc(100% - 130px); padding: 9px 16px;
+    border-radius: 20px; background: var(--accent); color: var(--on-accent); font-weight: 600; box-shadow: var(--shadow); }
+  .plane, .home { background: none; border: 0; }
+  .plane svg, .home svg { display: block; width: 100%; height: 100%; overflow: visible; }
   .plane.stale { opacity: .45; }
   .plane.estimated { opacity: .7; }
   .plane.selected svg { filter: drop-shadow(0 0 4px #000); }
-  .leaflet-tooltip.name { padding: 0 4px; font-weight: 600; font-size: 11px; border: 0; box-shadow: 0 0 2px #0006; }
-  .leaflet-tooltip.name::before { display: none; }
-  .legend { background: #fff; padding: 6px 9px; border-radius: 4px; box-shadow: 0 0 3px #0006; font-size: 12px; }
-  .legend i { display: block; height: 8px; width: 180px; margin: 3px 0; border-radius: 2px; }
+  .home svg { filter: drop-shadow(0 1px 2px #0008); }
+  .ring { stroke: var(--ring, #333); }
+  .leaflet-container { font: inherit; }
+  .leaflet-tooltip { background: var(--panel); color: var(--text); border: 0; border-radius: 6px; box-shadow: 0 0 3px #0007; }
+  .leaflet-tooltip::before { display: none; }
+  .leaflet-tooltip.name { padding: 0 5px; font-weight: 600; font-size: 11px; }
+  .uncluttered .name.ship:not(.chosen), .no-names .name:not(.chosen), .no-legend .legend { display: none; }
+  .leaflet-container .leaflet-bar { border: 1px solid var(--line); border-radius: 11px; overflow: hidden; box-shadow: var(--shadow); }
+  .leaflet-container .leaflet-bar a, .leaflet-container .leaflet-bar a:hover { width: 34px; height: 34px; line-height: 34px; background: var(--panel); color: var(--text); border-color: var(--line); }
+  .leaflet-container .leaflet-control-attribution { background: color-mix(in srgb, var(--panel) 80%, transparent); color: var(--muted); }
+  .leaflet-container .leaflet-control-attribution a { color: var(--accent); }
+  .leaflet-control-scale-line { background: color-mix(in srgb, var(--panel) 70%, transparent); color: var(--text); border-color: var(--muted); text-shadow: none; }
+  .legend { padding: 9px 12px; border: 1px solid var(--line); border-radius: var(--round); background: var(--panel); box-shadow: var(--shadow); font-size: 12px; }
+  .legend i { display: block; height: 8px; width: 190px; margin: 4px 0; border-radius: 4px; }
   .legend div { display: flex; justify-content: space-between; }
+  .legend .keys { display: grid; grid-template-columns: auto auto; gap: 2px 12px; justify-content: start; }
+  .legend .keys span::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 3px; background: var(--key); }
+  /* The dark map is the usual one with its brightness reversed, and colours turned back round. */
+  .dark-map { --ring: #c8d4e0; }
+  .dark-map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.7); }
+  .dark-map .leaflet-overlay-pane { filter: brightness(1.5); }
+  .dark-map .plane svg > *, :root[data-theme=dark] :is(.kind svg, .legend i) { filter: brightness(1.45); }
+
+  /* The other views cover the map rather than replacing it, so the map keeps its place. */
+  .cover { position: absolute; inset: 0; z-index: 2000; overflow: auto; background: var(--page); }
+  #table { background: var(--panel); }
+  #table table { border-collapse: separate; border-spacing: 0; white-space: nowrap; font-size: 13px; }
+  #table th { position: sticky; top: 0; z-index: 1; padding: 0; background: var(--field); border-bottom: 1px solid var(--line); text-align: left; }
+  #table th button { width: 100%; padding: 10px 12px; border: 0; background: none; font-weight: 650; text-align: inherit; }
+  #table th button:hover { background: var(--raised); }
+  #table td { padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  #table .number { text-align: right; font-variant-numeric: tabular-nums; }
+  #table th:first-child, #table td:first-child { position: sticky; left: 0; border-right: 1px solid var(--line); }
+  #table th:first-child { z-index: 2; }
+  #table td button { padding: 0; border: 0; background: none; font-weight: 650; }
+  #table tbody tr { cursor: pointer; }
+  #table tr:hover td { background: var(--field); }
+  #table tr.selected td { background: color-mix(in srgb, var(--accent) 16%, var(--panel)); }
+  #table tr.stale td { color: var(--muted); }
+  #table tr.emergency td { color: var(--bad); }
+  #table button:focus-visible { outline-offset: -2px; }
+  body[data-view=table] #list { display: none; }
+  body[data-view=table] #details { max-height: none; flex: 0 1 auto; margin-top: 8px; }
+
+  .cards { columns: 340px; column-gap: 12px; max-width: 1180px; margin: 0 auto; padding: 14px 14px 2px; }
+  .card { display: grid; gap: 11px; margin-bottom: 12px; break-inside: avoid; padding: 15px; border: 1px solid var(--line); border-radius: var(--round); background: var(--panel); box-shadow: var(--shadow); }
+  .card p { margin: 0; color: var(--muted); }
+  .card .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .card label { display: grid; gap: 4px; color: var(--muted); }
+  .card table { width: 100%; border-collapse: collapse; }
+  .card th { color: var(--muted); font-weight: 600; text-align: left; }
+  .card :is(th, td) { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line); }
+  .card :is(th, td):not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+  .big { font-size: 26px; font-weight: 750; font-variant-numeric: tabular-nums; }
+  #testResults:empty { display: none; }
+  progress { width: 100%; height: 8px; accent-color: var(--accent); }
+
+  /* Signal */
+  #signalPanels { display: grid; gap: 12px; height: calc(100% - 58px); min-height: 0; padding: 12px 14px 0; }
+  #signalPanels.two { grid-template-columns: 1fr 1fr; }
+  #signalBar { display: flex; align-items: center; gap: 12px; height: 58px; padding: 0 14px; }
+  #signalBar label { display: flex; align-items: center; gap: 9px; color: var(--muted); white-space: nowrap; }
+  .band { display: grid; grid-template-rows: auto minmax(90px, 2fr) minmax(90px, 3fr) auto; gap: 7px; min-width: 0; min-height: 0; }
+  .band header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+  .band .mhz { font: 700 28px/1.2 ui-monospace, Menlo, Consolas, monospace; }
+  .band .mhz small { font-size: 14px; font-weight: 400; color: var(--muted); }
+  .band .now { margin-left: auto; color: var(--good); font-weight: 600; }
+  .band.waiting .now { color: var(--muted); }
+  .band.waiting canvas { opacity: .5; }
+  .band .plot { position: relative; min-height: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--round); background: #070d16; }
+  .band canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .band .plot span { position: absolute; left: 9px; color: #b9c7d6; font-size: 11px; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+  .band dl { display: flex; flex-wrap: wrap; gap: 3px 18px; margin: 0; color: var(--muted); font-size: 13px; }
+  .band dl div { display: flex; gap: 6px; }
+  .band dd { margin: 0; color: var(--text); font-weight: 650; font-variant-numeric: tabular-nums; }
+  .band dd.bad { color: var(--bad); }
+
+  /* Settings slide out over whatever is showing. */
+  #settings { position: absolute; z-index: 3000; top: 0; right: 0; bottom: 0; width: min(330px, 100%); padding: 14px 16px; overflow-y: auto;
+    background: var(--panel); border-left: 1px solid var(--line); box-shadow: -6px 0 24px #0003; transition: translate .2s, visibility .2s; }
+  #settings.closed { translate: 100%; visibility: hidden; }
+  #settings header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  #settings .caps { margin: 18px 0 8px; }
+  #settings .segments { display: flex; border-radius: 13px; }
+  #settings .segments button { flex: 1; min-height: 36px; border-radius: 10px; }
+  .switch { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; cursor: pointer; }
+  .switch input { appearance: none; flex: none; width: 42px; height: 24px; margin: 0; border-radius: 12px; background: var(--raised); cursor: pointer; transition: background .15s; }
+  .switch input::before { content: ''; display: block; width: 18px; height: 18px; margin: 3px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px #0005; transition: translate .15s; }
+  .switch input:checked { background: var(--accent); }
+  .switch input:checked::before { translate: 18px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+  @media (max-width: 900px) { #brand { display: none; } #signalPanels.two { grid-template-columns: 1fr; height: auto; } #signalPanels.two .band { height: 440px; } }
   @media (max-width: 700px) {
-    body { flex-direction: column-reverse; height: 100dvh; }
-    aside { width: auto; height: 42vh; height: 42dvh; border-right: 0; border-top: 1px solid #cfd6dd; overflow-y: auto; }
+    body, body:is([data-view=signal], [data-view=tools], [data-view=device]) { grid: 54px minmax(0, 1fr) auto 62px / 100%; grid-template-areas: 'top' 'main' 'side' 'rail'; }
+    #top { gap: 7px; padding: 0 8px; }
+    #title, #live, #meter b { display: none; }
+    #mode { margin-right: auto; }
+    .segments button { padding: 0 10px; }
+    #meter { padding: 0 10px; }
+    #rail { flex-direction: row; gap: 0; padding: 5px 2px; border: 0; border-top: 1px solid var(--line); }
+    #rail button { flex: 1; min-width: 0; gap: 1px; font-size: 11px; }
+    #rail button svg { padding: 3px 12px; }
+    #rail .last { margin: 0; }
     /* The whole panel scrolls, with the details of whatever is selected first. */
-    #details { order: -1; max-height: none; overflow: visible; border-top: 0; border-bottom: 1px solid #cfd6dd; }
+    aside { height: 40vh; height: 40dvh; border-right: 0; border-top: 1px solid var(--line); overflow-y: auto; }
+    #details, body[data-view=table] #details { order: -1; max-height: none; overflow: visible; flex: none; margin: 8px 8px 0; }
     #list { flex: none; overflow: visible; }
     #map .legend { display: none; }
-    #filters input, #filters select { font-size: 16px; } /* Smaller makes iPhones zoom in. */
+    #hint { max-width: calc(100% - 24px); }
+    #signalPanels.two .band { height: 380px; }
+    input:not([type=checkbox], [type=range]), select { font-size: 16px; } /* Smaller makes iPhones zoom in. */
   }
 </style>
 </head>
-<body>
+<body data-view="map">
+<header id="top">
+  <img src="/icon.png" alt=""><div id="brand">Plane<span>&amp;Ship</span></div><h1 id="title">Map</h1>
+  <div id="mode" class="segments" role="group" aria-label="What to receive" hidden><button type="button" value="aircraft">Aircraft</button><button type="button" value="ships">Ships</button><button type="button" value="both">Both</button></div>
+  <button type="button" id="meter" class="pill" title="Strongest signal in the last second. Click for the signal display." hidden><span><i style="height:4px"></i><i style="height:6px"></i><i style="height:9px"></i><i style="height:12px"></i><i style="height:15px"></i></span><b></b></button>
+  <button type="button" id="theme" class="round"></button>
+  <div id="live" class="pill lost">Connecting</div>
+</header>
+<nav id="rail" aria-label="Views">
+  <button type="button" value="map"><svg class="line" viewBox="0 0 24 24"><path d="M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5zM9 4v13.5M15 6.5V20"/></svg>Map</button>
+  <button type="button" value="table"><svg class="line" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9.5h18M3 14.7h18M9.5 9.5V20"/></svg>Table</button>
+  <button type="button" value="signal"><svg class="line" viewBox="0 0 24 24"><path d="M2.5 13h3.5L9 5l4.5 14L17 10l1.5 3h3"/></svg>Signal</button>
+  <button type="button" value="tools"><svg class="line" viewBox="0 0 24 24"><path d="M14.7 6.3a4.5 4.5 0 0 0-6 5.7L3.5 17.2a2.3 2.3 0 0 0 3.3 3.3l5.2-5.2a4.5 4.5 0 0 0 5.7-6L14.8 12 12 9.2z"/></svg>Tools</button>
+  <button type="button" value="device"><svg class="line" viewBox="0 0 24 24"><rect x="7" y="9" width="10" height="12" rx="2.5"/><path d="M9.5 9V3.5h5V9M12 13.5v3"/></svg>Device</button>
+  <button type="button" id="openSettings" class="last" aria-expanded="false" aria-controls="settings"><svg class="line" viewBox="0 0 24 24"><path d="M3 7h9M18 7h3M3 17h3M12 17h9"/><circle cx="15" cy="7" r="2.7"/><circle cx="9" cy="17" r="2.7"/></svg>Settings</button>
+</nav>
 <aside>
-  <header><button type="button" class="button" id="view">Show table</button><h1 id="title">Aircraft</h1><div id="mode" role="group" aria-label="What to receive" hidden><button type="button" class="button" value="aircraft">Aircraft</button><button type="button" class="button" value="ships">Ships</button><button type="button" class="button" value="both">Both</button></div><div id="status" role="status">Connecting…</div>
-    <div id="dongles" hidden><div></div><div></div><button type="button" class="button" id="swap" title="Use this if each dongle has the other one's antenna">Swap dongles</button></div>
-    <div id="location"><button type="button" class="button" id="place">Set my location</button> <button type="button" class="button" id="forget" hidden>Remove</button></div>
-    <div id="hint" role="status" hidden></div></header>
+  <div id="status" role="status">Connecting…</div>
   <form id="filters">
     <input type="search" name="any" placeholder="Filter by anything" aria-label="Filter by anything" autocomplete="off">
     <details><summary>More filters</summary><div class="fields"></div></details>
@@ -120,7 +269,49 @@
   <div id="list"></div>
   <section id="details" hidden></section>
 </aside>
-<main><div id="map"></div><div id="table" hidden></div></main>
+<main>
+  <div id="map"></div>
+  <div id="table" class="cover" hidden></div>
+  <div id="signal" class="cover" hidden>
+    <div id="signalPanels"></div>
+    <div id="signalBar"><button type="button" class="button" id="pause" aria-pressed="false">Pause</button>
+      <label>Colour range <input type="range" id="range" min="10" max="60" step="5"><output id="rangeText"></output></label></div>
+  </div>
+  <div id="tools" class="cover" hidden><div class="cards">
+    <section class="card"><h2>My location</h2>
+      <p id="locationText"></p>
+      <div class="row"><button type="button" class="button main" id="place">Set my location</button><button type="button" class="button" id="forget" hidden>Remove</button></div></section>
+    <section class="card"><h2>Reception test</h2>
+      <p>Listens for a minute, so that you can compare antennas or places. Traffic varies, so repeat it a few times.</p>
+      <label>Name for this test <input id="testName" maxlength="40" placeholder="Telescopic at 47 cm, loft"></label>
+      <div class="row"><button type="button" class="button main" id="test">Start</button><button type="button" class="button" id="clearTests" hidden>Clear results</button></div>
+      <progress id="testProgress" max="60" value="0" hidden></progress>
+      <div id="testResults"></div></section>
+    <section class="card"><h2>Antenna length</h2>
+      <label>Frequency in MHz <input id="antennaMhz" type="number" min="10" max="6000" step="any" value="1090"></label>
+      <div><span class="big" id="antennaLength"></span> <span id="antennaDipole"></span></div>
+      <p id="antennaPlate"></p>
+      <table><thead><tr><th>Receiving</th><th>Each element</th><th>Metal plate</th></tr></thead><tbody>
+        <tr><td>Aircraft</td><td>6.5 or 19.5 cm</td><td>14 cm across</td></tr>
+        <tr><td>Ships</td><td>44 cm</td><td>90 cm across</td></tr>
+        <tr><td>Both, one antenna</td><td>47 cm</td><td>90 cm across</td></tr></tbody></table>
+      <p>Keep it upright. A single whip needs a metal plate under it; a dipole does not.</p></section>
+  </div></div>
+  <div id="device" class="cover" hidden><div class="cards" id="deviceCards"></div></div>
+  <section id="settings" class="closed" aria-label="Settings">
+    <header><h2>Settings</h2><button type="button" class="round" id="closeSettings" aria-label="Close settings"><svg class="line" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+    <h3 class="caps">Appearance</h3>
+    <div class="segments" id="themes" role="group" aria-label="Theme"><button type="button" value="auto">Auto</button><button type="button" value="light">Light</button><button type="button" value="dark">Dark</button></div>
+    <label class="switch">Dark map with the dark theme<input type="checkbox" role="switch" data-pref="darkMap"></label>
+    <h3 class="caps">On the map</h3>
+    <label class="switch">Tracks<input type="checkbox" role="switch" data-pref="tracks"></label>
+    <label class="switch">Names and callsigns<input type="checkbox" role="switch" data-pref="names"></label>
+    <label class="switch">My location<input type="checkbox" role="switch" data-pref="home"></label>
+    <label class="switch">Range rings<input type="checkbox" role="switch" data-pref="rings"></label>
+    <label class="switch">Colour key<input type="checkbox" role="switch" data-pref="legend"></label>
+  </section>
+  <div id="hint" role="status" hidden></div>
+</main>
 <script>
 const $ = id => document.getElementById(id);
 if (!window.L) {
@@ -136,12 +327,11 @@ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
 }).addTo(map);
 L.control.scale({ position: 'bottomleft' }).addTo(map);
 
-const tracks = L.layerGroup().addTo(map);
-const receiver = L.layerGroup().addTo(map);
+const tracks = L.layerGroup();
+const receiver = L.layerGroup(), rings = L.layerGroup();
 let mode = 'aircraft'; // What is shown: 'aircraft', 'ships' or 'both'.
 let turn = null; // What one dongle is receiving now, if it is taking turns.
 const isShip = a => a.what === 'ship';
-const layers = L.control.layers(null, { 'Tracks': tracks }, { collapsed: false }).addTo(map);
 
 // Altitude colours: orange at sea level through green and blue to purple at 40,000 ft.
 const hue = ft => 25 + 260 * Math.min(Math.max(ft, 0), 40000) / 40000;
@@ -287,7 +477,6 @@ let placing = false, shownReceiver = null;
 function setPlacing(on, message = '') {
   placing = on;
   $('map').classList.toggle('placing', on);
-  $('place').setAttribute('aria-pressed', on);
   $('hint').textContent = on ? 'Click the map where your antenna is, or press Esc to cancel.' : message;
   $('hint').hidden = !$('hint').textContent;
 }
@@ -295,7 +484,7 @@ async function saveReceiver(value) {
   try {
     await send('/api/receiver', value);
     setPlacing(false);
-    receiver.addTo(map); // Show it even if it was switched off.
+    if (value) setPref('home', true); // Show it even if it was switched off.
     drawReceiver(value && [value.lat, value.lon]);
   } catch (e) {
     setPlacing(false, 'Your location was not saved: ' + e.message);
@@ -305,24 +494,29 @@ function place(latlng) {
   const p = latlng.wrap();
   saveReceiver({ lat: p.lat, lon: p.lng });
 }
-$('place').onclick = () => setPlacing(!placing);
+$('place').onclick = () => { show('map'); setPlacing(true); };
 $('forget').onclick = () => saveReceiver(null);
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && placing) setPlacing(false); });
+document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (placing) setPlacing(false); else showSettings(false); });
 
+const HOUSE = '<svg viewBox="0 0 32 32"><path d="M16 3 2.5 15l2.3 2.6L6.5 16v12.5h19V16l1.7 1.6 2.3-2.6z" fill="#1f63e0" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/><path d="M13 28.5v-8h6v8z" fill="#fff"/></svg>';
 function drawReceiver(at) {
   if (String(at) === String(shownReceiver)) return;
   shownReceiver = at;
   receiver.clearLayers();
-  layers.removeLayer(receiver);
+  rings.clearLayers();
   $('place').textContent = at ? 'Move my location' : 'Set my location';
   $('forget').hidden = !at;
+  $('locationText').textContent = at ? 'Distances and range rings are measured from the house on the map.'
+    : 'Click the map where your antenna is, to see distances and range rings.';
   if (!at) return;
   for (const nm of mode === 'ships' ? [10, 20, 30] : [50, 100, 150]) {
-    L.circle(at, { radius: nm * 1852, color: '#333', weight: 1, opacity: .5, fill: false, interactive: false }).addTo(receiver);
+    L.circle(at, { radius: nm * 1852, className: 'ring', weight: 1, opacity: .5, fill: false, interactive: false }).addTo(rings);
+    const top = L.latLng(at).toBounds(nm * 3704).getNorth();
+    L.marker([top, at[1]], { icon: L.divIcon({ className: '', iconSize: [0, 0] }), interactive: false, keyboard: false })
+      .bindTooltip(nm + ' nm', { permanent: true, direction: 'center', className: 'name chosen' }).addTo(rings);
   }
-  L.circleMarker(at, { radius: 7, color: '#fff', weight: 2, fillColor: '#111', fillOpacity: 1 })
-    .bindTooltip('My receiver').addTo(receiver);
-  layers.addOverlay(receiver, 'My location and range rings');
+  L.marker(at, { icon: L.divIcon({ className: 'home', html: HOUSE, iconSize: [30, 30] }), keyboard: false, alt: 'My location' })
+    .bindTooltip('My location', { direction: 'top', offset: [0, -14] }).addTo(receiver);
 }
 
 function removePlane(p) {
@@ -662,7 +856,7 @@ function applyFilters() {
 }
 
 // ---- Table view ----
-let tableShown = false, sortKey, sortDown = false, headings = [];
+let sortKey, sortDown = false, headings = [];
 const tableRows = new Map();
 const tableHead = element('tr'), tableBody = element('tbody');
 $('table').append(element('table', {}, element('thead', {}, tableHead), tableBody));
@@ -683,17 +877,6 @@ function buildTable() {
   tableBody.replaceChildren();
 }
 
-$('view').onclick = () => {
-  tableShown = !tableShown;
-  $('table').hidden = !tableShown;
-  document.body.classList.toggle('table', tableShown);
-  $('view').textContent = tableShown ? 'Show map' : 'Show table';
-  if (tableShown) setPlacing(false);
-  const p = planes.get(selected);
-  if (!tableShown && p) map.panTo(p.marker.getLatLng());
-  render();
-};
-
 function compare(a, b) {
   const [x, y] = [a, b].map(FIELDS[sortKey].value);
   if (!known(x) || !known(y)) return known(y) - known(x); // Unknowns last, either way up.
@@ -702,7 +885,7 @@ function compare(a, b) {
 }
 
 function drawTable() {
-  if (!tableShown) return;
+  if (view !== 'table') return;
   for (const [key, th] of headings) {
     const sorted = key === sortKey;
     th.ariaSort = sorted ? (sortDown ? 'descending' : 'ascending') : 'none';
@@ -781,7 +964,7 @@ function airframeFacts(a, airframe) {
 function showFacts(a, facts) {
   $('details').replaceChildren(
     element('h2', { textContent: name(a) }),
-    element('dl', {}, ...facts.flatMap(([k, v]) => [element('dt', { textContent: k }), element('dd', { textContent: v })])));
+    element('dl', { className: 'facts' }, ...facts.flatMap(([k, v]) => [element('dt', { textContent: k }), element('dd', { textContent: v })])));
 }
 
 function drawDetails() {
@@ -870,7 +1053,9 @@ function setMode(next) {
   selected = null;
   framed = false;
   needTrails = true;
-  $('title').textContent = mode === 'ships' ? 'Ships' : 'Aircraft';
+  test = null;
+  endTest();
+  drawBands();
   for (const b of $('mode').children) b.setAttribute('aria-pressed', b.value === mode);
   legend.remove();
   legend.addTo(map);
@@ -895,28 +1080,6 @@ function complain(message) {
   $('hint').textContent = message;
   $('hint').hidden = !message;
 }
-$('swap').onclick = async () => {
-  try {
-    await send('/api/swap', null);
-    complain('');
-    $('status').textContent = 'Swapping dongles…';
-  } catch (error) {
-    complain('Could not swap: ' + error.message);
-  }
-};
-function drawDongles(dongles) {
-  const [aircraft, ships] = $('dongles').children;
-  $('dongles').hidden = !dongles && !turn;
-  $('swap').hidden = !dongles;
-  if (!dongles) {
-    aircraft.textContent = turn ? `One dongle, taking turns. Now listening for ${turn}.` : '';
-    ships.textContent = '';
-    return;
-  }
-  aircraft.textContent = 'Aircraft: ' + dongles.aircraft;
-  ships.textContent = 'Ships: ' + dongles.ships;
-}
-
 $('mode').onclick = async e => {
   const next = e.target.value;
   if (!next || next === mode) return;
@@ -931,6 +1094,340 @@ $('mode').onclick = async e => {
   }
 };
 
+// ---- Preferences, kept in this browser ----
+const prefs = { theme: 'auto', darkMap: true, tracks: true, names: true, home: true, rings: true, legend: true, range: 30 };
+try { Object.assign(prefs, JSON.parse(localStorage.getItem('preferences'))); } catch { /* Storage is unavailable or damaged. */ }
+const systemDark = matchMedia('(prefers-color-scheme: dark)');
+const isDark = () => prefs.theme === 'dark' || prefs.theme === 'auto' && systemDark.matches;
+const SUN = '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>';
+const MOON = '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>';
+function applyPrefs() {
+  const dark = isDark(), box = $('map').classList;
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  $('theme').innerHTML = `<svg class="line" viewBox="0 0 24 24">${dark ? SUN : MOON}</svg>`;
+  $('theme').ariaLabel = $('theme').title = dark ? 'Use the light theme' : 'Use the dark theme';
+  for (const b of $('themes').children) b.ariaPressed = b.value === prefs.theme;
+  for (const box of document.querySelectorAll('[data-pref]')) box.checked = prefs[box.dataset.pref];
+  box.toggle('dark-map', dark && prefs.darkMap);
+  box.toggle('no-names', !prefs.names);
+  box.toggle('no-legend', !prefs.legend);
+  for (const [layer, on] of [[tracks, prefs.tracks], [receiver, prefs.home], [rings, prefs.rings]]) {
+    if (on) layer.addTo(map); else layer.remove();
+  }
+  $('range').value = prefs.range;
+  $('rangeText').textContent = prefs.range + ' dB';
+}
+function setPref(name, value) {
+  prefs[name] = value;
+  try { localStorage.setItem('preferences', JSON.stringify(prefs)); } catch { /* Lasts until the page closes. */ }
+  applyPrefs();
+}
+systemDark.onchange = applyPrefs;
+$('theme').onclick = () => setPref('theme', isDark() ? 'light' : 'dark');
+$('themes').onclick = e => e.target.value && setPref('theme', e.target.value);
+$('settings').onchange = e => e.target.dataset.pref && setPref(e.target.dataset.pref, e.target.checked);
+$('range').oninput = e => setPref('range', +e.target.value);
+
+// ---- Views ----
+const TITLES = { map: 'Map', table: 'Table', signal: 'Signal', tools: 'Tools', device: 'Device' };
+let view = 'map';
+function show(next) {
+  view = next;
+  document.body.dataset.view = view;
+  $('title').textContent = TITLES[view];
+  for (const id of ['table', 'signal', 'tools', 'device']) $(id).hidden = id !== view;
+  for (const b of $('rail').querySelectorAll('[value]')) {
+    if (b.value === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  }
+  if (view !== 'map') setPlacing(false);
+  const p = planes.get(selected);
+  if (view === 'map' && p) map.panTo(p.marker.getLatLng());
+  if (FIELDS) render();
+  if (view === 'signal') pollSignal();
+}
+function showSettings(on) {
+  $('settings').classList.toggle('closed', !on);
+  $('openSettings').ariaExpanded = on;
+}
+$('rail').onclick = e => {
+  const button = e.target.closest('button');
+  if (!button) return;
+  if (button.id === 'openSettings') return showSettings($('settings').classList.contains('closed'));
+  showSettings(false);
+  show(button.value);
+};
+$('closeSettings').onclick = () => { showSettings(false); $('openSettings').focus(); };
+$('meter').onclick = () => show('signal');
+
+// ---- Signal display ----
+const BANDS = {
+  aircraft: { title: 'Aircraft', antenna: 'ADS-B', marks: [{ mhz: 1090, width: 0, label: '1090 ADS-B' }] },
+  ships: { title: 'Ships', antenna: 'AIS', marks: [{ mhz: 161.975, width: .025, label: 'Channel A' }, { mhz: 162.025, width: .025, label: 'Channel B' }] },
+};
+const FALL_ROWS = 300; // Half a minute at ten a second.
+// From quiet to strong: navy, blue, teal, amber, white.
+const HEAT = (() => {
+  const stops = [[7, 13, 30], [22, 52, 118], [18, 140, 158], [245, 184, 60], [255, 250, 225]];
+  return Array.from({ length: 256 }, (_, i) => {
+    const at = i / 255 * (stops.length - 1), n = Math.min(Math.floor(at), stops.length - 2);
+    return stops[n].map((v, c) => Math.round(v + (stops[n + 1][c] - v) * (at - n)));
+  });
+})();
+const levels = hex => Float32Array.from({ length: hex.length / 2 }, (_, i) => parseInt(hex.slice(i * 2, i * 2 + 2), 16) / 2 - 120);
+const middle = row => [...row].sort((a, b) => a - b)[row.length >> 1];
+
+class Band {
+  constructor(kind) {
+    this.kind = kind;
+    this.count = 0;
+    this.floor = null;
+    const plot = (label, ...more) => element('div', { className: 'plot' }, element('canvas', { role: 'img', ariaLabel: label }), ...more);
+    this.mhz = element('div', { className: 'mhz' });
+    this.now = element('div', { className: 'now' });
+    this.graph = plot(`Spectrum for ${kind}`);
+    this.fall = plot(`Waterfall for ${kind}: newest at the top`, element('span', { textContent: 'now', style: 'top:6px' }), element('span', { textContent: '30 s of listening', style: 'bottom:6px' }));
+    this.facts = {};
+    const facts = [['noise', 'Noise'], ['strongest', 'Strongest'], ['rate', 'Messages'], ['overload', 'Overload']].map(([key, label]) =>
+      element('div', {}, element('dt', { textContent: label }), this.facts[key] = element('dd', { textContent: '–' })));
+    this.root = element('section', { className: 'band' },
+      element('header', {}, element('h2', { textContent: BANDS[kind].title }), this.mhz, this.now), this.graph, this.fall, element('dl', {}, ...facts));
+  }
+  async poll() {
+    const data = await get(`/api/spectrum?of=${this.kind}&after=${this.count}`);
+    this.count = data.count;
+    if (paused) return;
+    this.data = data;
+    for (const [average, peak] of data.rows) this.add(levels(average), levels(peak));
+    this.draw();
+  }
+  add(average, peak) {
+    this.average = average;
+    // Hold peaks briefly, as an aircraft's message is far too short to see.
+    this.peak = this.peak ? peak.map((v, i) => Math.max(v, this.peak[i] - 1.5)) : peak;
+    const quiet = middle(peak);
+    this.floor = this.floor == null ? quiet : this.floor + .1 * (quiet - this.floor);
+    const canvas = this.fall.firstChild, ctx = canvas.getContext('2d');
+    if (canvas.width !== peak.length) { canvas.width = peak.length; canvas.height = FALL_ROWS; }
+    ctx.drawImage(canvas, 0, 0, canvas.width, FALL_ROWS - 1, 0, 1, canvas.width, FALL_ROWS - 1);
+    const row = ctx.createImageData(peak.length, 1);
+    peak.forEach((v, i) => {
+      const heat = Math.min(Math.max((v - this.floor + 2) / prefs.range, 0), 1);
+      row.data.set([...HEAT[Math.round(heat * 255)], 255], i * 4);
+    });
+    ctx.putImageData(row, 0, 0);
+  }
+  draw() {
+    const { centre_hz, span_hz, summary } = this.data, waiting = !summary;
+    this.root.classList.toggle('waiting', waiting);
+    this.mhz.replaceChildren((centre_hz / 1e6).toFixed(3), element('small', { textContent: ' MHz' }));
+    this.now.textContent = waiting ? (turn ? 'Waiting for its turn' : 'No signal') : 'Receiving';
+    if (summary) {
+      this.facts.noise.textContent = summary.floor_db.toFixed(0) + ' dBFS';
+      this.facts.strongest.textContent = `${summary.above_db.toFixed(0)} dB above noise`;
+      this.facts.overload.textContent = summary.clipped > .01 ? `yes, ${(summary.clipped * 100).toFixed(0)}% of samples` : 'no';
+      this.facts.overload.className = summary.clipped > .01 ? 'bad' : '';
+    }
+    this.facts.rate.textContent = `${(rates[this.kind] ?? 0).toFixed(this.kind === 'ships' ? 1 : 0)} a second`;
+    if (!this.average) return;
+    const canvas = this.graph.firstChild, ratio = devicePixelRatio || 1, w = this.graph.clientWidth, h = this.graph.clientHeight;
+    if (!w || !h) return;
+    canvas.width = w * ratio;
+    canvas.height = h * ratio;
+    const ctx = canvas.getContext('2d'), quiet = middle(this.average);
+    ctx.scale(ratio, ratio);
+    ctx.font = '11px system-ui, sans-serif';
+    const low = Math.floor((quiet - 8) / 10) * 10, high = low + 80, bottom = h - 20;
+    const x = mhz => (mhz * 1e6 - centre_hz) / span_hz * w + w / 2, y = db => bottom - (db - low) / (high - low) * bottom;
+    for (const { mhz, width, label } of BANDS[this.kind].marks) {
+      ctx.fillStyle = '#5e92ff30';
+      const wide = Math.max(width * 1e6 / span_hz * w, 2);
+      ctx.fillRect(x(mhz) - wide / 2, 0, wide, bottom);
+      ctx.fillStyle = '#b9c7d6';
+      ctx.textAlign = 'center';
+      ctx.fillText(w < 450 ? label.replace('Channel ', '') : label, x(mhz), 14);
+    }
+    ctx.strokeStyle = '#ffffff14';
+    ctx.fillStyle = '#8fa1b3';
+    ctx.textAlign = 'left';
+    ctx.beginPath();
+    for (let db = low + 20; db < high; db += 20) { ctx.moveTo(0, y(db)); ctx.lineTo(w, y(db)); ctx.fillText(db, 7, y(db) - 4); }
+    const step = [.05, .1, .25, .5, 1].find(s => s * 1e6 / span_hz * w > 70) || 1, edge = span_hz / 2e6, centre = centre_hz / 1e6;
+    ctx.textAlign = 'center';
+    for (let n = Math.ceil((centre - edge) / step); n * step < centre + edge; n++) {
+      const at = x(n * step);
+      ctx.moveTo(at, 0);
+      ctx.lineTo(at, bottom);
+      if (at > 24 && at < w - 24) ctx.fillText((n * step).toFixed(2), at, h - 6);
+    }
+    ctx.stroke();
+    const trace = row => {
+      ctx.beginPath();
+      row.forEach((v, i) => ctx.lineTo(i / (row.length - 1) * w, Math.min(y(v), bottom)));
+    };
+    trace(this.peak);
+    ctx.strokeStyle = '#ffb454';
+    ctx.stroke();
+    trace(this.average);
+    ctx.strokeStyle = '#5e92ff';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.lineTo(w, bottom);
+    ctx.lineTo(0, bottom);
+    ctx.fillStyle = '#5e92ff33';
+    ctx.fill();
+  }
+}
+const bands = { aircraft: new Band('aircraft'), ships: new Band('ships') };
+let paused = false, polling = false;
+const kindsShown = () => mode === 'both' ? ['aircraft', 'ships'] : [mode];
+function drawBands() {
+  const shown = kindsShown().map(kind => bands[kind].root), panels = $('signalPanels');
+  if (shown.length !== panels.children.length || shown.some((el, i) => el !== panels.children[i])) panels.replaceChildren(...shown);
+  panels.classList.toggle('two', shown.length === 2);
+}
+async function pollSignal() {
+  if (polling) return;
+  polling = true;
+  while (view === 'signal') {
+    if (!document.hidden) {
+      drawBands();
+      // The main loop reports lost contact.
+      await Promise.all(kindsShown().map(kind => bands[kind].poll())).catch(() => {});
+    }
+    await new Promise(done => setTimeout(done, 200));
+  }
+  polling = false;
+}
+$('pause').onclick = () => {
+  paused = !paused;
+  $('pause').ariaPressed = paused;
+  $('pause').textContent = paused ? 'Resume' : 'Pause';
+};
+
+// Messages a second, from the running totals for each aircraft and ship.
+const rates = {}, totals = new Map();
+let countedAt = null;
+function countMessages(data) {
+  const seconds = countedAt == null ? 0 : data.now - countedAt, fresh = { aircraft: 0, ships: 0 };
+  for (const a of data.items) {
+    const before = totals.get(a.id);
+    if (before != null && a.messages > before) fresh[isShip(a) ? 'ships' : 'aircraft'] += a.messages - before;
+    else if (before == null && countedAt != null) fresh[isShip(a) ? 'ships' : 'aircraft'] += 1;
+    totals.set(a.id, a.messages);
+  }
+  countedAt = data.now;
+  if (seconds > 0) for (const kind in fresh) rates[kind] = (rates[kind] ?? 0) * .6 + fresh[kind] / seconds * .4;
+  return fresh;
+}
+function drawMeter(signal) {
+  const heard = kindsShown().map(kind => signal?.[kind]).filter(Boolean);
+  $('meter').hidden = !heard.length;
+  if (!heard.length) return;
+  const above = Math.max(...heard.map(s => s.above_db));
+  [6, 10, 15, 22, 30].forEach((level, i) => $('meter').querySelectorAll('i')[i].classList.toggle('on', above >= level));
+  $('meter').classList.toggle('strong', heard.some(s => s.clipped > .01));
+  $('meter').querySelector('b').textContent = above.toFixed(0) + ' dB';
+}
+
+// ---- Device page ----
+function drawDevice(data) {
+  const { aircraft, ships } = data.receiving, two = aircraft && ships && aircraft !== ships;
+  const facts = pairs => element('dl', { className: 'facts' }, ...pairs.flatMap(([k, v]) => [element('dt', { textContent: k }), element('dd', { textContent: v })]));
+  const card = (label, kinds) => {
+    const [, product, serial] = label.match(/^(.*) \((.*)\)$/) || [null, label, '–'];
+    const freqs = { aircraft: '1090 MHz (ADS-B)', ships: '161.975 and 162.025 MHz (AIS)' };
+    const now = kinds.length > 1 ? data.turn : kinds[0], s = data.signal?.[now];
+    return element('section', { className: 'card' }, element('h2', { textContent: product }), facts([
+      ['Serial number', serial],
+      ['Job', kinds.length > 1 ? 'Aircraft and ships in turn' : kinds[0] === 'ships' ? 'Ships' : 'Aircraft'],
+      ['Listening now', now ? freqs[now] : '–'],
+      ['Sample rate', now ? { aircraft: '2.4', ships: '1.536' }[now] + ' million a second' : '–'],
+      ['Gain', 'Maximum'],
+      ['Noise', s ? s.floor_db.toFixed(0) + ' dBFS' : '–'],
+      ['Strongest signal', s ? s.above_db.toFixed(0) + ' dB above noise' : '–'],
+      ['Overload', s ? (s.clipped > .01 ? 'yes: signals are too strong' : 'no') : '–'],
+    ]));
+  };
+  const cards = two ? [card(aircraft, ['aircraft']), card(ships, ['ships'])]
+    : aircraft || ships ? [card(aircraft || ships, [aircraft && 'aircraft', ships && 'ships'].filter(Boolean))] : [];
+  if (!cards.length) cards.push(element('section', { className: 'card' }, element('h2', { textContent: 'No dongle' }),
+    element('p', { textContent: data.switchable ? 'Plug in an RTL-SDR dongle and it will start by itself.' : 'Dongle details are not available in this mode.' })));
+  cards.push(element('section', { className: 'card' }, element('h2', { textContent: two ? 'Two dongles' : 'Adding a second dongle' }),
+    element('p', { textContent: two ? 'Each has its own job. If the antennas are the wrong way round, swap them.'
+      : 'With two dongles, aircraft and ships are both received all the time. Plug it in and it is found by itself.' }),
+    ...(two ? [element('div', { className: 'row' }, element('button', { type: 'button', className: 'button main', textContent: 'Swap dongles', onclick: swapDongles }))] : [])));
+  // Leave the page alone unless something changed, so that a click is never lost.
+  const text = cards.map(c => c.textContent).join('|');
+  if ($('deviceCards').text === text) return;
+  $('deviceCards').text = text;
+  $('deviceCards').replaceChildren(...cards);
+}
+async function swapDongles() {
+  try {
+    await send('/api/swap', null);
+    complain('');
+  } catch (error) {
+    complain('Could not swap: ' + error.message);
+  }
+}
+
+// ---- Tools page ----
+function drawAntenna() {
+  const mhz = +$('antennaMhz').value, valid = mhz >= 10 && mhz <= 6000, cm = 7125 / mhz;
+  $('antennaLength').textContent = valid ? cm.toFixed(1) + ' cm' : '–';
+  $('antennaDipole').textContent = valid ? `each element, ${(cm * 2).toFixed(1)} cm for a whole dipole` : 'Enter 10 to 6000 MHz';
+  $('antennaPlate').textContent = valid ? `Metal plate for a single whip: ${Math.ceil(15000 / mhz)} cm across or more.` : '';
+}
+$('antennaMhz').oninput = drawAntenna;
+
+const TEST_S = 60;
+let test = null, tests = [];
+try { tests = JSON.parse(localStorage.getItem('tests')) || []; } catch { /* None saved. */ }
+function drawTests() {
+  $('clearTests').hidden = !tests.length;
+  const row = (tag, cells) => element('tr', {}, ...cells.map(textContent => element(tag, { textContent })));
+  $('testResults').replaceChildren(...(tests.length ? [element('table', {},
+    element('thead', {}, row('th', ['Test', 'Messages', 'Heard', 'Furthest'])),
+    element('tbody', {}, ...tests.map(t => row('td', [t.name, number(t.messages), t.heard, t.furthest ? t.furthest.toFixed(0) + ' nm' : '–']))))] : []));
+}
+function saveTests() {
+  try { localStorage.setItem('tests', JSON.stringify(tests)); } catch { /* Lasts until the page closes. */ }
+  drawTests();
+}
+function endTest() {
+  test = null;
+  $('test').textContent = 'Start';
+  $('test').classList.add('main');
+  $('testProgress').hidden = true;
+}
+$('test').onclick = () => {
+  if (test) return endTest();
+  test = { name: $('testName').value.trim(), mode, start: lastNow, messages: 0, heard: new Set(), furthest: 0 };
+  $('test').textContent = 'Stop';
+  $('test').classList.remove('main');
+  $('testProgress').hidden = false;
+  $('testProgress').value = 0;
+};
+$('clearTests').onclick = () => { tests = []; saveTests(); };
+function runTest(data, fresh) {
+  if (!test) return;
+  if (test.mode !== mode || data.now < test.start) return endTest();
+  test.messages += fresh.aircraft + fresh.ships;
+  for (const a of data.items) {
+    if (a.age > data.now - test.start) continue; // Only heard before the test.
+    test.heard.add(a.id);
+    if (a.distance_nm != null && a.position_age <= data.now - test.start) test.furthest = Math.max(test.furthest, a.distance_nm);
+  }
+  $('testProgress').value = data.now - test.start;
+  if (data.now - test.start < TEST_S) return;
+  const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  tests.unshift({ name: `${test.name || 'Test'} (${mode}, ${time})`, messages: test.messages, heard: test.heard.size, furthest: test.furthest });
+  tests.length = Math.min(tests.length, 10);
+  endTest();
+  saveTests();
+}
+
+
 let needTrails = true, lastNow = null, lastChange = Date.now();
 async function update() {
   try {
@@ -938,9 +1435,10 @@ async function update() {
     if (data.now !== lastNow) { lastNow = data.now; lastChange = Date.now(); }
     if (data.mode !== mode || !FIELDS) setMode(data.mode);
     $('mode').hidden = !data.switchable;
-    $('title').hidden = data.switchable;
     turn = data.turn;
-    drawDongles(data.dongles);
+    drawMeter(data.signal);
+    drawDevice(data);
+    runTest(data, countMessages(data));
     latest = data.items;
     drawReceiver(data.receiver);
     frame(data);
@@ -948,10 +1446,14 @@ async function update() {
     if (needTrails) { await loadTrails(); needTrails = false; render(); }
     const stalled = Date.now() - lastChange > 5000;
     $('status').className = data.problem || stalled ? 'lost' : '';
-    $('status').textContent = data.problem ? data.problem + '. Reconnecting…' : stalled ? 'No new signal data' :
-      mode === 'both' ? `${latest.filter(a => !isShip(a)).length} aircraft and ${latest.filter(isShip).length} ships heard`
+    $('live').className = data.problem || stalled ? 'pill lost' : 'pill';
+    $('live').textContent = data.problem ? 'Reconnecting' : stalled ? 'No signal' : 'Live';
+    $('status').textContent = data.problem ? data.problem[0].toUpperCase() + data.problem.slice(1) + '. Reconnecting…' : stalled ? 'No new signal data' :
+      mode === 'both' ? `${latest.filter(a => !isShip(a)).length} aircraft and ${latest.filter(isShip).length} ships heard` + (turn ? `. Now listening for ${turn}.` : '')
         : `${latest.length} heard, ${planes.size} with a position`;
   } catch {
+    $('live').className = 'pill lost';
+    $('live').textContent = 'No contact';
     $('status').className = 'lost';
     $('status').textContent = 'Lost contact with the tracker. Is it still running?';
     needTrails = true;
@@ -960,6 +1462,10 @@ async function update() {
 }
 // Browsers slow down hidden tabs, so fill in any gap when the page is shown again.
 document.addEventListener('visibilitychange', () => { if (!document.hidden) needTrails = true; });
+applyPrefs();
+drawAntenna();
+drawTests();
+show('map');
 update();
 
 // The Mac app stops itself once no page holds this open.
