@@ -60,6 +60,13 @@ impl Jobs {
     }
 }
 
+/// How to set the gain. If automatic, `db` is the present value or where to start.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GainChoice {
+    pub auto: bool,
+    pub db: f32,
+}
+
 #[derive(Clone)]
 pub struct Settings(PathBuf);
 
@@ -117,6 +124,31 @@ impl Settings {
     pub fn save_jobs(&self, jobs: &Jobs) -> Result<()> {
         let path = self.jobs_path();
         let text = json!({ "aircraft": jobs.aircraft, "ships": jobs.ships }).to_string();
+        fs::create_dir_all(path.parent().unwrap_or(&path))
+            .and_then(|_| fs::write(&path, text))
+            .with_context(|| format!("could not update {}", path.display()))
+    }
+
+    fn gain_path(&self) -> PathBuf {
+        self.0.with_file_name("gain.json")
+    }
+
+    /// For aircraft and for ships. Automatic, starting from the maximum, unless saved otherwise.
+    pub fn load_gains(&self) -> [GainChoice; 2] {
+        let text = fs::read_to_string(self.gain_path()).unwrap_or_default();
+        let value: Value = serde_json::from_str(&text).unwrap_or_default();
+        ["aircraft", "ships"].map(|kind| {
+            let v = &value[kind];
+            let db = v["db"].as_f64().filter(|db| (0.0..=100.0).contains(db)).unwrap_or(100.0);
+            GainChoice { auto: v["auto"].as_bool().unwrap_or(true), db: db as f32 }
+        })
+    }
+
+    pub fn save_gains(&self, [aircraft, ships]: [GainChoice; 2]) -> Result<()> {
+        let path = self.gain_path();
+        // An automatic gain is found afresh each time.
+        let entry = |g: GainChoice| if g.auto { json!({ "auto": true }) } else { json!({ "auto": false, "db": g.db }) };
+        let text = json!({ "aircraft": entry(aircraft), "ships": entry(ships) }).to_string();
         fs::create_dir_all(path.parent().unwrap_or(&path))
             .and_then(|_| fs::write(&path, text))
             .with_context(|| format!("could not update {}", path.display()))

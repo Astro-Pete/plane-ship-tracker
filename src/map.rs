@@ -13,6 +13,7 @@ use crate::access::Access;
 use crate::aircraft::cpr::LatLon;
 use crate::aircraft;
 use crate::presence::Presence;
+use crate::gain::GainControl;
 use crate::settings::{self, Jobs, Mode, Settings};
 use crate::ships;
 use crate::spectrum::Monitor;
@@ -42,6 +43,8 @@ pub struct Hub {
     /// The signal on each band.
     pub aircraft_signal: Arc<Monitor>,
     pub ships_signal: Arc<Monitor>,
+    /// For aircraft and for ships.
+    pub gains: [Arc<GainControl>; 2],
     pub settings: Settings,
     pub presence: Arc<Presence>,
 }
@@ -59,6 +62,7 @@ impl Hub {
             turn: Mutex::default(),
             aircraft_signal: Arc::new(aircraft::monitor()),
             ships_signal: Arc::new(ships::monitor()),
+            gains: settings.load_gains().map(|g| Arc::new(GainControl::new(g))),
             settings,
             presence: Arc::default(),
         }
@@ -83,6 +87,11 @@ impl Hub {
         let mut jobs = self.jobs.lock().unwrap();
         *jobs = Jobs { aircraft: jobs.ships.take(), ships: jobs.aircraft.take() };
         self.settings.save_jobs(&jobs)
+    }
+
+    fn set_gain(&self, kind: usize, auto: bool, db: Option<f32>) -> Result<()> {
+        self.gains[kind].choose(auto, db);
+        self.settings.save_gains([self.gains[0].choice(), self.gains[1].choice()])
     }
 
     fn set_receiver(&self, receiver: Option<LatLon>) {
@@ -177,6 +186,15 @@ fn change(hub: &Hub, url: &str, content_type: &str, body: &str) -> Reply {
             Some(mode) => hub.choose(mode),
             None => return (400, "text/plain", "Unknown mode".into()),
         },
+        // For example {"of": "ships", "auto": false, "db": 38.6}
+        ("/api/gain", Ok(v)) if hub.switchable => {
+            let kind = ["aircraft", "ships"].iter().position(|k| v["of"] == **k);
+            let db = v["db"].as_f64().filter(|db| (0.0..=100.0).contains(db)).map(|db| db as f32);
+            match (kind, v["auto"].as_bool()) {
+                (Some(kind), Some(auto)) if auto || db.is_some() => hub.set_gain(kind, auto, db),
+                _ => return (400, "text/plain", "Invalid gain".into()),
+            }
+        }
         ("/api/swap", Ok(_)) if hub.two_dongles() => hub.swap_dongles(),
         _ => return (404, "text/plain", "Not found".into()),
     };
@@ -197,6 +215,14 @@ fn respond(hub: &Hub, url: &str) -> Reply {
         "/api/trails" => (200, JSON, trails(hub).to_string()),
         _ => (404, "text/plain", "Not found".into()),
     }
+}
+
+fn gain(control: &GainControl) -> Value {
+    let choice = control.choice();
+    // Whole tenths, as f32 has no exact decimals.
+    let tenths = |db: f32| (db as f64 * 10.0).round() / 10.0;
+    let steps: Vec<f64> = control.steps().into_iter().map(tenths).collect();
+    json!({ "auto": choice.auto, "db": tenths(choice.db), "steps": steps })
 }
 
 /// For example /api/spectrum?of=ships&after=120
@@ -245,6 +271,8 @@ fn state(hub: &Hub) -> Value {
         // What one dongle is receiving at the moment, if it is taking turns.
         "turn": hub.turn.lock().unwrap().map(Mode::name),
         "signal": { "aircraft": hub.aircraft_signal.summary(), "ships": hub.ships_signal.summary() },
+        // The steps are empty until a dongle has been opened.
+        "gain": { "aircraft": gain(&hub.gains[0]), "ships": gain(&hub.gains[1]) },
         "now": now,
         "problem": (!problem.is_empty()).then_some(problem),
         "receiver": receiver.map(|r| [r.lat, r.lon]),
@@ -369,6 +397,25 @@ mod tests {
         let (status, _, body) = respond(hub, url);
         assert_eq!(status, 200);
         serde_json::from_str(&body).unwrap()
+    }
+
+    #[test]
+    fn gain_is_changed_and_saved() {
+        let mut h = hub("gain");
+        assert_eq!(get(&h, "/api/state")["gain"]["ships"]["auto"], true);
+        h.gains[1].begin(&[0, 297, 386, 496]);
+        let post = |h: &Hub, body| change(h, "/api/gain", JSON, body).0;
+        assert_eq!(post(&h, r#"{"of":"ships","auto":false,"db":38}"#), 200);
+        let v = get(&h, "/api/state");
+        assert_eq!(v["gain"]["ships"], json!({ "auto": false, "db": 38.6, "steps": [0.0, 29.7, 38.6, 49.6] }));
+        assert_eq!(v["gain"]["aircraft"]["auto"], true);
+        let [aircraft, ships] = h.settings.load_gains();
+        assert!(aircraft.auto && !ships.auto && ships.db == 38.6);
+        for bad in [r#"{"of":"boats","auto":true}"#, r#"{"of":"ships","auto":false}"#, r#"{"of":"ships","auto":false,"db":-5}"#] {
+            assert_eq!(post(&h, bad), 400, "{bad}");
+        }
+        h.switchable = false;
+        assert_eq!(post(&h, r#"{"of":"ships","auto":true}"#), 404);
     }
 
     #[test]

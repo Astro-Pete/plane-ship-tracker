@@ -3,10 +3,13 @@
 use std::fs::File;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, anyhow, bail};
 use rtl_sdr_rs::{AsyncReadEvent, AsyncReadHandle, DeviceDescriptor, RtlSdr, TunerGain};
+
+use crate::gain::GainControl;
 
 const CHUNK_BYTES: usize = 128 * 1024;
 
@@ -33,6 +36,8 @@ pub struct Tuning {
     pub frequency_hz: u32,
     pub sample_rate_hz: u32,
     pub gain: Gain,
+    /// Used in place of `gain` if present, and can change while receiving.
+    pub control: Option<Arc<GainControl>>,
     pub ppm: i32,
 }
 
@@ -74,8 +79,8 @@ fn find_device(wanted: Option<&str>) -> Result<(String, DeviceDescriptor)> {
 
 pub enum Source {
     /// `reader` is empty while disconnected. Samples from before `generation` have an old tuning.
-    Dongle { reader: Option<AsyncReadHandle>, generation: u64, label: String, key: String, tuning: Tuning },
-    Recording { file: File, label: String, pace: Option<(Instant, u64, f64)> },
+    Dongle { reader: Option<AsyncReadHandle>, generation: u64, label: String, key: String, tuning: Tuning, gains: Vec<i32>, applied: Option<i32> },
+    Recording { file: File, label: String, pace: Option<(Instant, u64, f64)>, tuning: Option<Tuning> },
 }
 
 impl Source {
@@ -92,7 +97,9 @@ impl Source {
         sdr.set_center_freq(tuning.frequency_hz).map_err(fail("frequency"))?;
 
         let gains = sdr.get_tuner_gains().map_err(fail("gain"))?;
+        let controlled = tuning.control.as_ref().map(|c| c.begin(&gains));
         let (gain, gain_label) = match tuning.gain {
+            _ if controlled.is_some() => (TunerGain::Manual(controlled.unwrap_or_default()), "adjustable gain".into()),
             Gain::Auto => (TunerGain::Auto, "auto gain".to_string()),
             Gain::Max | Gain::Db(_) => {
                 let target = if let Gain::Db(db) = tuning.gain { (db * 10.0) as i32 } else { i32::MAX / 2 };
@@ -106,7 +113,7 @@ impl Source {
         let reader = sdr
             .into_async_reader(0, CHUNK_BYTES)
             .map_err(|e| anyhow!("could not start streaming: {e}"))?;
-        Ok(Source::Dongle { reader: Some(reader), generation: 0, label, key, tuning: tuning.clone() })
+        Ok(Source::Dongle { reader: Some(reader), generation: 0, label, key, tuning: tuning.clone(), gains, applied: controlled })
     }
 
     /// The named dongle, or if it is not ready, a source that waits for it.
@@ -117,6 +124,8 @@ impl Source {
             label: "no dongle".into(),
             key: key.into(),
             tuning: tuning.clone(),
+            gains: Vec::new(),
+            applied: None,
         })
     }
 
@@ -134,7 +143,7 @@ impl Source {
     /// Changes band without closing the dongle. If that fails, it is reopened by `reconnect`.
     /// Does nothing to a recording.
     pub fn retune(&mut self, new: &Tuning) {
-        let Source::Dongle { reader, generation, tuning, .. } = self else { return };
+        let Source::Dongle { reader, generation, tuning, gains, applied, .. } = self else { return };
         *tuning = new.clone();
         let Some(control) = reader.as_ref().map(|r| r.control_handle()) else { return };
         let changed =
@@ -143,6 +152,33 @@ impl Source {
             Ok(latest) => *generation = latest,
             Err(_) => *reader = None,
         }
+        if let Some(control) = &tuning.control {
+            let wanted = control.begin(gains);
+            Self::apply_gain(reader, generation, applied, wanted);
+        }
+    }
+
+    /// Changes the gain while receiving, if it is different.
+    fn apply_gain(reader: &mut Option<AsyncReadHandle>, generation: &mut u64, applied: &mut Option<i32>, wanted: i32) {
+        if *applied == Some(wanted) {
+            return;
+        }
+        let Some(control) = reader.as_ref().map(|r| r.control_handle()) else { return };
+        match control.set_tuner_gain(TunerGain::Manual(wanted)) {
+            Ok(latest) => (*generation, *applied) = (latest, Some(wanted)),
+            Err(_) => *reader = None,
+        }
+    }
+
+    /// Makes a recording respond to its gain control, as if it was made at maximum gain.
+    pub fn with_pretend_gain(mut self, new: &Tuning, gains: &[i32]) -> Self {
+        if let Source::Recording { tuning, .. } = &mut self {
+            *tuning = Some(new.clone());
+            if let Some(control) = &new.control {
+                control.begin(gains);
+            }
+        }
+        self
     }
 
     pub fn is_dongle(&self) -> bool {
@@ -156,6 +192,7 @@ impl Source {
             file,
             label: format!("recording {}", path.display()),
             pace: realtime.map(|rate| (Instant::now(), 0, rate as f64 * 2.0)),
+            tuning: None,
         })
     }
 
@@ -175,16 +212,22 @@ impl Source {
     /// Next block of interleaved 8-bit IQ; `None` when the source ends.
     pub fn next_chunk(&mut self) -> Result<Option<Vec<u8>>> {
         match self {
-            Source::Dongle { reader, generation, .. } => loop {
+            Source::Dongle { reader, generation, tuning, applied, .. } => loop {
                 match reader.as_ref().and_then(|r| r.recv()) {
-                    Some(Ok(AsyncReadEvent::Samples { data, generation: g })) if g >= *generation => return Ok(Some(data)),
+                    Some(Ok(AsyncReadEvent::Samples { data, generation: g })) if g >= *generation => {
+                        if let Some(control) = &tuning.control {
+                            let wanted = control.measure(&data, tuning.sample_rate_hz);
+                            Self::apply_gain(reader, generation, applied, wanted);
+                        }
+                        return Ok(Some(data));
+                    }
                     Some(Ok(_)) => {}
                     Some(Err(e)) => bail!("lost the dongle: {e}"),
                     None if reader.is_none() => bail!("dongle not connected"),
                     None => bail!("lost the dongle: it stopped sending"),
                 }
             },
-            Source::Recording { file, pace, .. } => {
+            Source::Recording { file, pace, tuning, .. } => {
                 let mut data = Vec::with_capacity(CHUNK_BYTES);
                 file.take(CHUNK_BYTES as u64).read_to_end(&mut data)?;
                 if data.is_empty() {
@@ -194,6 +237,11 @@ impl Source {
                     *sent += data.len() as u64;
                     let due = Duration::from_secs_f64(*sent as f64 / *bytes_per_s);
                     std::thread::sleep(due.saturating_sub(start.elapsed()));
+                }
+                if let Some(Tuning { control: Some(control), sample_rate_hz, .. }) = tuning {
+                    let scale = 10f32.powf((control.choice().db - 49.6) / 20.0);
+                    data.iter_mut().for_each(|b| *b = ((*b as f32 - 127.5) * scale + 127.5).round() as u8);
+                    control.measure(&data, *sample_rate_hz);
                 }
                 Ok(Some(data))
             }

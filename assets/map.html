@@ -173,8 +173,9 @@
   body[data-view=table] #list { display: none; }
   body[data-view=table] #details { max-height: none; flex: 0 1 auto; margin-top: 8px; }
 
-  .cards { columns: 340px; column-gap: 12px; max-width: 1180px; margin: 0 auto; padding: 14px 14px 2px; }
-  .card { display: grid; gap: 11px; margin-bottom: 12px; break-inside: avoid; padding: 15px; border: 1px solid var(--line); border-radius: var(--round); background: var(--panel); box-shadow: var(--shadow); }
+  .cards { display: grid; grid-template: auto 1fr / repeat(auto-fit, minmax(min(100%, 340px), 1fr)); align-items: start; gap: 12px; max-width: 1180px; margin: 0 auto; padding: 14px 14px 2px; }
+  .card { display: grid; gap: 11px; min-width: 0; padding: 15px; border: 1px solid var(--line); border-radius: var(--round); background: var(--panel); box-shadow: var(--shadow); }
+  .card.tall { grid-row: span 2; }
   .card p { margin: 0; color: var(--muted); }
   .card .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .card label { display: grid; gap: 4px; color: var(--muted); }
@@ -191,7 +192,7 @@
   #signalPanels.two { grid-template-columns: 1fr 1fr; }
   #signalBar { display: flex; align-items: center; gap: 12px; height: 58px; padding: 0 14px; }
   #signalBar label { display: flex; align-items: center; gap: 9px; color: var(--muted); white-space: nowrap; }
-  .band { display: grid; grid-template-rows: auto minmax(90px, 2fr) minmax(90px, 3fr) auto; gap: 7px; min-width: 0; min-height: 0; }
+  .band { display: grid; grid-template-rows: auto minmax(90px, 2fr) minmax(90px, 3fr) auto auto; gap: 7px; min-width: 0; min-height: 0; }
   .band header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
   .band .mhz { font: 700 28px/1.2 ui-monospace, Menlo, Consolas, monospace; }
   .band .mhz small { font-size: 14px; font-weight: 400; color: var(--muted); }
@@ -204,6 +205,12 @@
   .band dl { display: flex; flex-wrap: wrap; gap: 3px 18px; margin: 0; color: var(--muted); font-size: 13px; }
   .band dl div { display: flex; gap: 6px; }
   .band dd { margin: 0; color: var(--text); font-weight: 650; font-variant-numeric: tabular-nums; }
+  .band .gain { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; color: var(--muted); }
+  .band .gain[hidden] { display: none; }
+  .band .level { display: flex; flex: 1; align-items: center; gap: 9px; min-width: 210px; max-width: 420px; }
+  .band .level output { min-width: 58px; color: var(--text); font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .band .tick { display: flex; align-items: center; gap: 7px; min-height: 32px; cursor: pointer; }
+  .band .tick input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
   .band dd.bad { color: var(--bad); }
 
   /* Settings slide out over whatever is showing. */
@@ -283,13 +290,7 @@
     <section class="card"><h2>My location</h2>
       <p id="locationText"></p>
       <div class="row"><button type="button" class="button main" id="place">Set my location</button><button type="button" class="button" id="forget" hidden>Remove</button></div></section>
-    <section class="card"><h2>Reception test</h2>
-      <p>Listens for a minute, so that you can compare antennas or places. Traffic varies, so repeat it a few times.</p>
-      <label>Name for this test <input id="testName" maxlength="40" placeholder="Telescopic at 47 cm, loft"></label>
-      <div class="row"><button type="button" class="button main" id="test">Start</button><button type="button" class="button" id="clearTests" hidden>Clear results</button></div>
-      <progress id="testProgress" max="60" value="0" hidden></progress>
-      <div id="testResults"></div></section>
-    <section class="card"><h2>Antenna length</h2>
+    <section class="card tall"><h2>Antenna length</h2>
       <label>Frequency in MHz <input id="antennaMhz" type="number" min="10" max="6000" step="any" value="1090"></label>
       <div><span class="big" id="antennaLength"></span> <span id="antennaDipole"></span></div>
       <p id="antennaPlate"></p>
@@ -298,6 +299,12 @@
         <tr><td>Ships</td><td>44 cm</td><td>90 cm across</td></tr>
         <tr><td>Both, one antenna</td><td>47 cm</td><td>90 cm across</td></tr></tbody></table>
       <p>Keep it upright. A single whip needs a metal plate under it; a dipole does not.</p></section>
+    <section class="card"><h2>Reception test</h2>
+      <p>Listens for a minute, so that you can compare antennas or places. Traffic varies, so repeat it a few times.</p>
+      <label>Name for this test <input id="testName" maxlength="40" placeholder="Telescopic at 47 cm, loft"></label>
+      <div class="row"><button type="button" class="button main" id="test">Start</button><button type="button" class="button" id="clearTests" hidden>Clear results</button></div>
+      <progress id="testProgress" max="60" value="0" hidden></progress>
+      <div id="testResults"></div></section>
   </div></div>
   <div id="device" class="cover" hidden><div class="cards" id="deviceCards"></div></div>
   <section id="settings" class="closed" aria-label="Settings">
@@ -1194,7 +1201,46 @@ class Band {
     const facts = [['noise', 'Noise'], ['strongest', 'Strongest'], ['rate', 'Messages'], ['overload', 'Overload']].map(([key, label]) =>
       element('div', {}, element('dt', { textContent: label }), this.facts[key] = element('dd', { textContent: '–' })));
     this.root = element('section', { className: 'band' },
-      element('header', {}, element('h2', { textContent: BANDS[kind].title }), this.mhz, this.now), this.graph, this.fall, element('dl', {}, ...facts));
+      element('header', {}, element('h2', { textContent: BANDS[kind].title }), this.mhz, this.now), this.graph, this.fall, element('dl', {}, ...facts), this.gainRow());
+  }
+  gainRow() {
+    this.slider = element('input', { type: 'range', min: 0, step: 1, ariaLabel: `Gain for ${this.kind}` });
+    this.gainText = element('output');
+    this.auto = element('input', { type: 'checkbox' });
+    this.slider.oninput = () => {
+      this.touched = Date.now();
+      this.auto.checked = false; // Moving the slider takes over from automatic.
+      this.showGain(this.steps[this.slider.value]);
+    };
+    this.slider.onchange = () => this.setGain({ auto: false, db: this.steps[this.slider.value] });
+    this.auto.onchange = () => this.setGain(this.auto.checked ? { auto: true } : { auto: false, db: this.steps[this.slider.value] });
+    this.gain = element('div', { className: 'gain', hidden: true }, element('label', { className: 'level' }, 'Gain', this.slider, this.gainText),
+      element('label', { className: 'tick' }, this.auto, 'Automatic'));
+    return this.gain;
+  }
+  showGain(db) {
+    this.gainText.textContent = db.toFixed(1) + ' dB';
+    this.slider.setAttribute('aria-valuetext', this.gainText.textContent);
+  }
+  async setGain(choice) {
+    this.touched = Date.now();
+    try {
+      await send('/api/gain', { of: this.kind, ...choice });
+      complain('');
+    } catch (error) {
+      this.touched = 0;
+      complain('Could not change the gain: ' + error.message);
+    }
+  }
+  drawGain({ auto, db, steps }) {
+    this.gain.hidden = !steps.length;
+    // Do not fight a slider that is being moved, or was a moment ago.
+    if (!steps.length || Date.now() - (this.touched ?? 0) < 1500) return;
+    this.steps = steps;
+    this.slider.max = steps.length - 1;
+    this.slider.value = steps.indexOf(db);
+    this.auto.checked = auto;
+    this.showGain(db);
   }
   async poll() {
     const data = await get(`/api/spectrum?of=${this.kind}&after=${this.count}`);
@@ -1361,7 +1407,7 @@ function drawDevice(data) {
       ['Job', kinds.length > 1 ? 'Aircraft and ships in turn' : kinds[0] === 'ships' ? 'Ships' : 'Aircraft'],
       ['Listening now', now ? freqs[now] : '–'],
       ['Sample rate', now ? { aircraft: '2.4', ships: '1.536' }[now] + ' million a second' : '–'],
-      ['Gain', 'Maximum'],
+      ['Gain', now && data.gain[now].steps.length ? `${data.gain[now].db.toFixed(1)} dB, ${data.gain[now].auto ? 'automatic' : 'set by hand'}` : '–'],
       ['Noise', s ? s.floor_db.toFixed(0) + ' dBFS' : '–'],
       ['Strongest signal', s ? s.above_db.toFixed(0) + ' dB above noise' : '–'],
       ['Overload', s ? (s.clipped > .01 ? 'yes: signals are too strong' : 'no') : '–'],
@@ -1457,6 +1503,7 @@ async function update() {
     turn = data.turn;
     drawMeter(data.signal);
     drawDevice(data);
+    for (const kind in bands) bands[kind].drawGain(data.gain[kind]);
     runTest(data, countMessages(data));
     latest = data.items;
     drawReceiver(data.receiver);

@@ -13,7 +13,7 @@ pub const FREQUENCY_HZ: u32 = 162_000_000;
 pub const SAMPLE_RATE_HZ: u32 = 1_536_000;
 
 pub fn tuning(gain: Gain, ppm: i32) -> Tuning {
-    Tuning { frequency_hz: FREQUENCY_HZ, sample_rate_hz: SAMPLE_RATE_HZ, gain, ppm }
+    Tuning { frequency_hz: FREQUENCY_HZ, sample_rate_hz: SAMPLE_RATE_HZ, gain, control: None, ppm }
 }
 
 /// Resolution of the signal display, which shows only the middle of the band.

@@ -226,7 +226,7 @@ Setting your location in **Tools** puts a house on the map, adds range rings and
 
 | Part | What it does |
 |---|---|
-| Toolbar | Opens **Map**, **Table** (section 10), **Signal** (section 12.2), **Tools** (section 12.4), **Device** and **Settings** (section 7.5). It is down the left, or along the bottom on a phone |
+| Toolbar | Opens **Map**, **Table** (section 10), **Signal** (section 12.2), **Tools** (section 12.5), **Device** and **Settings** (section 7.5). It is down the left, or along the bottom on a phone |
 | **Aircraft**, **Ships**, **Both** | Choose what to receive or show. With one dongle, **Both** takes turns (section 11) |
 | Signal meter | The strongest signal in the last second, in decibels above the noise. Click it for the signal display (section 12.3) |
 | Sun or moon | Changes between the light and dark themes |
@@ -370,7 +370,7 @@ Dongles are told apart by serial number. Two with the same number still work, bu
 - **Aircraft** appear as many short flecks around 1090 MHz, which can blend into bright bands when it is busy.
 - **Ships** appear as short bars on two channels, marked A and B.
 - **A solid, unbroken vertical line** is usually interference from something nearby, such as a computer or power supply.
-- **Overload** means signals are too strong for the dongle. Move the antenna away from the transmitter.
+- **Overload** means the signal is too strong for the dongle at the present gain. See section 12.4.
 
 **Colour range** changes how strong a signal must be to look bright. **Pause** holds the picture still. With one dongle on **Both**, each band waits while the other has its turn.
 
@@ -393,7 +393,20 @@ The meter at the top shows the strongest signal in the last second, in decibels 
 
 **To compare antennas with ships**, look at how high the peaks go and how many bars appear, not at one reading. The reception test is better still, but one minute is short for ships, so run it several times.
 
-### 12.4 Tools
+### 12.4 Gain
+
+Gain is how much the dongle amplifies what it hears. Too little loses weak signals, and too much overloads the dongle, which also hides weak signals. The ship band has much more background noise than the aircraft band, so it usually needs less gain.
+
+Under each band on the **Signal** page there is a **Gain** slider and an **Automatic** checkbox. Aircraft and ships each have their own.
+
+- **Automatic** is on to begin with, and suits most antennas. It lowers the gain within seconds of an overload, and raises it again when there is room.
+- **To set it by hand**, move the slider. This turns **Automatic** off for that band.
+- **To find the best setting by hand**, start at the top and lower it until **Overload** says "no".
+- **Your choice is remembered**, and applies to everyone viewing the same tracker.
+
+If it still overloads at low gain, move the antenna away from the transmitter that is causing it.
+
+### 12.5 Tools
 
 ![The Tools page, with one finished reception test.](assets/tools.png)
 
@@ -435,7 +448,7 @@ In the aircraft table, press **s** to change the sort order and **q** to quit.
 | Windows | `%APPDATA%\plane-ship-tracker` | `%LOCALAPPDATA%\plane-ship-tracker` |
 | Linux | `~/.config/plane-ship-tracker` | `~/.local/share/plane-ship-tracker` |
 
-The settings are your location, what you last viewed, and which dongle does what. Delete the folder to start afresh.
+The settings are your location, what you last viewed, the gain, and which dongle does what. Delete the folder to start afresh.
 
 ### 14.2 Privacy
 

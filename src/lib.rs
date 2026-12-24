@@ -1,5 +1,6 @@
 pub mod access;
 pub mod aircraft;
+pub mod gain;
 pub mod launcher;
 pub mod map;
 pub mod presence;

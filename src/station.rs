@@ -218,7 +218,10 @@ fn start(
 
 /// Receives what the plan says until told to stop, taking turns if that is both.
 fn listen(hub: &Hub, dongles: &dyn Dongles, mut session: Session, turns: [Duration; 2]) {
-    let tunings = [aircraft::tuning(Gain::Max, 0), ships::tuning(Gain::Max, 0)];
+    let mut tunings = [aircraft::tuning(Gain::Max, 0), ships::tuning(Gain::Max, 0)];
+    for (tuning, control) in tunings.iter_mut().zip(&hub.gains) {
+        tuning.control = Some(control.clone());
+    }
     let mut planes = aircraft::receiver(hub.aircraft_signal.clone());
     let mut boats = ships::receiver(hub.ships_signal.clone());
     let mut ships_next = session.planned() == Mode::Ships;

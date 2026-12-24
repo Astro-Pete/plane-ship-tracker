@@ -18,6 +18,9 @@ use plane_ship_tracker::settings::Settings;
 use plane_ship_tracker::station::{self, Dongle, Dongles, UsbDongles};
 use plane_ship_tracker::ships;
 
+/// Some of the steps of a real tuner, in tenths of a decibel.
+const GAINS: [i32; 12] = [0, 37, 87, 144, 197, 254, 297, 338, 386, 421, 445, 496];
+
 struct Pretend {
     aircraft: PathBuf,
     ships: PathBuf,
@@ -39,7 +42,7 @@ impl Dongles for Pretend {
             return UsbDongles.open(key, tuning);
         }
         let file = if tuning.frequency_hz == ships::FREQUENCY_HZ { &self.ships } else { &self.aircraft };
-        Source::recording(file, Some(tuning.sample_rate_hz)).expect("recording should be readable")
+        Source::recording(file, Some(tuning.sample_rate_hz)).expect("recording should be readable").with_pretend_gain(tuning, &GAINS)
     }
 
     fn retune(&self, source: Source, key: &str, tuning: &Tuning) -> Source {

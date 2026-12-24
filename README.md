@@ -38,7 +38,7 @@ change places when replugged, so check the antennas or give one a new number wit
 
 Any RTL-SDR dongle with an R820T, R820T2, R860 or R828D tuner should work.
 
-It uses the first free port from 8080 to 8089 and maximum gain. Problems are logged to `~/Library/Logs/Plane and Ship Tracker.log`. It is built for this type of Mac
+It uses the first free port from 8080 to 8089. Problems are logged to `~/Library/Logs/Plane and Ship Tracker.log`. It is built for this type of Mac
 and is not notarised, so another Mac may refuse to open it.
 
 ## Windows, Linux and Raspberry Pi
@@ -138,7 +138,8 @@ city, code or country. Filters apply to the map, the side list and the table.
 The toolbar opens:
 
 - **Table**: every value for every aircraft. Click a heading to sort.
-- **Signal**: a live spectrum and waterfall, to see what the antenna is picking up.
+- **Signal**: a live spectrum and waterfall, to see what the antenna is picking up, with a gain slider and
+  automatic gain for each band.
 - **Tools**: your location, a one-minute reception test and an antenna length calculator.
 - **Device**: the dongle in use and what it is doing.
 - **Settings**: light or dark theme, and what the map shows. Kept separately in each browser.
