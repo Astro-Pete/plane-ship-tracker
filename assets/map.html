@@ -730,6 +730,29 @@ function drawTable() {
   });
 }
 
+// Some flights use one callsign for several legs, but only one of them is on file.
+// Near an airport, aircraft may point anywhere while turning to land or after taking off.
+const NEAR_AIRPORT_M = 100000;
+function flyingAway(a, stops) {
+  if (!a.position || a.heading == null || a.on_ground) return false;
+  const rad = Math.PI / 180, at = L.latLng(a.position);
+  if (stops.some(s => at.distanceTo([s.latitude, s.longitude]) < NEAR_AIRPORT_M)) return false;
+  return stops.slice(1).every(s => {
+    const from = a.position[0] * rad, to = s.latitude * rad, east = (s.longitude - a.position[1]) * rad;
+    const bearing = Math.atan2(Math.sin(east) * Math.cos(to),
+      Math.cos(from) * Math.sin(to) - Math.sin(from) * Math.cos(to) * Math.cos(east)) / rad;
+    return Math.cos((bearing - a.heading) * rad) < -0.34; // More than 110 degrees off.
+  });
+}
+function routeWarning(a, route) {
+  if (route.state !== 'found' || !a.position) return null;
+  if (!onRoute(a.position, route.stops)) {
+    return 'This aircraft is well off that route, so the origin and destination may be out of date.';
+  }
+  if (!flyingAway(a, route.stops)) return null;
+  const end = route.stops[route.stops.length - 1];
+  return `This aircraft is flying away from ${end.municipality || end.name}, so it may be on the return flight or another leg.`;
+}
 function routeFacts(route) {
   if (route.state !== 'found') {
     const text = MISSING[route.state];
@@ -788,10 +811,8 @@ function drawDetails() {
     ['Last heard', Math.round(a.age) + ' s ago'],
   ].filter(f => f[1] != null);
   showFacts(a, facts);
-  if (route.state === 'found' && a.position && !onRoute(a.position, route.stops)) {
-    $('details').append(element('p', { className: 'warning',
-      textContent: 'This aircraft is well off that route, so the origin and destination may be out of date.' }));
-  }
+  const warning = routeWarning(a, route);
+  if (warning) $('details').append(element('p', { className: 'warning', textContent: warning }));
   if (route.state === 'found' || airframe.state === 'found') {
     $('details').append(element('p', {}, 'Route and aircraft details from ',
       element('a', { href: 'https://www.adsbdb.com', target: '_blank', rel: 'noopener', textContent: 'adsbdb.com' })));

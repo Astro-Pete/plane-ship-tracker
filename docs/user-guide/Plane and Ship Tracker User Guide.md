@@ -277,7 +277,7 @@ Click an aircraft or ship, on the map or in the list, to see its details at the 
 Aircraft do not send their flight number, route, model or owner. The app looks these up from the free [adsbdb.com](https://www.adsbdb.com) database.
 
 - **"Not known" flight numbers are common.** Many airlines fly under a callsign that differs from the ticket number, such as RYR34VE.
-- **The route is the usual one for that callsign**, not a live flight plan, so it can be out of date. The app warns you if the aircraft is well away from it.
+- **The route is the usual one for that callsign**, not a live flight plan, so it can be out of date. The app warns you if the aircraft is well away from it, or flying away from the destination. Some flights use one number for several legs, and only one leg is on file.
 - **Private flights** usually have no route.
 
 ### 8.2 Ships

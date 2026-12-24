@@ -122,7 +122,8 @@ Flight numbers, origins and destinations are looked up by sending each airline c
 the free [adsbdb.com](https://www.adsbdb.com) service, at most one lookup a second while the
 page is visible. Aircraft do not
 broadcast their route, so this is the usual route for that callsign and can be missing or
-out of date. Many airlines fly under callsigns that differ from the ticket number (such as
+out of date. The details warn when an aircraft is well off that route, or flying away from the
+destination, as when one number covers several legs. Many airlines fly under callsigns that differ from the ticket number (such as
 RYR34VE); the flight number then shows as "not known".
 
 The same service supplies the model, registration and owner from the aircraft's address.
