@@ -222,7 +222,7 @@ Setting your location in **Tools** puts a house on the map, adds range rings and
 
 ### 7.1 The Window
 
-![The live map, with the list on the left and aircraft with their tracks. This picture shows the earlier layout.](assets/map-aircraft.jpg)
+![The live map in the dark theme, with range rings around the house that marks your location.](assets/map-aircraft.jpg)
 
 | Part | What it does |
 |---|---|
@@ -251,7 +251,7 @@ An aircraft is removed two minutes after it was last heard.
 
 ### 7.3 Ships
 
-![Ships in and around a harbour. The selected cargo ship is leaving, with its track behind it. This picture shows the earlier layout.](assets/map-ships.jpg)
+![Ships moored in a harbour, zoomed in so that their names show.](assets/map-ships.jpg)
 
 Ships are coloured by type: cargo green, tankers red, passenger ships blue, fishing boats orange, tugs and service vessels teal, sailing and pleasure boats purple, high-speed craft yellow, and others grey.
 
@@ -262,6 +262,8 @@ Ships are coloured by type: cargo green, tankers red, passenger ships blue, fish
 A ship is removed 15 minutes after it was last heard.
 
 ### 7.4 Tracks and Range Rings
+
+![Aircraft with their tracks. The dotted parts lead to estimated positions (section 11.1).](assets/tracks.jpg)
 
 A line shows where each one has been since the app first heard its position. Tracks survive reloading the page, but not closing the app.
 
@@ -285,6 +287,8 @@ Aircraft do not send their flight number, route, model or owner. The app looks t
 - **The route is the usual one for that callsign**, not a live flight plan, so it can be out of date. The app warns you if the aircraft is well away from it, or flying away from the destination. Some flights use one number for several legs, and only one leg is on file.
 - **Private flights** usually have no route.
 
+![The warning shown when an aircraft does not match its listed route.](assets/route-warning.png)
+
 ### 8.2 Ships
 
 ![The details of a ship, with its status, destination and size.](assets/details-ship.png)
@@ -294,6 +298,8 @@ Everything about a ship comes from the ship itself. Crews type in the **status**
 ## 9. Filters
 
 Type in **Filter by anything** to search every text detail at once. Words can be in any order: `airbus spain` finds Airbus aircraft with Spain at either end of their route.
+
+![Two of the 26 heard match the text "EZ".](assets/filters.png)
 
 Click **More filters** for separate boxes, which can be combined:
 
@@ -312,9 +318,7 @@ Click **More filters** for separate boxes, which can be combined:
 
 Click **Table** in the toolbar to see every value for everything heard, and **Map** to go back.
 
-![The aircraft table, sorted by callsign.](assets/table-aircraft.png)
-
-![The ships table. Ships shown as numbers have not sent their names yet.](assets/table-ships.png)
+![Aircraft and ships together in the table, sorted by name. Ships shown as numbers have not sent their names yet.](assets/table.png)
 
 - **Click a heading** to sort by it. Click again to reverse the order.
 - **Click a row** to see its details. When you return to the map, it centres on that one.
@@ -335,6 +339,8 @@ Click **Both**, and the dongle takes turns: 10 seconds on aircraft, then 20 on s
 ### 11.2 With Two Dongles
 
 With two dongles plugged in, one receives aircraft and the other ships, all the time. There is nothing to set up: click **Both** to see them together. **Device** shows which dongle is doing what.
+
+![The Device page with one dongle taking turns. The serial number is hidden here.](assets/device.png)
 
 - **If the antennas are the wrong way round**, open **Device** and click **Swap dongles**. The choice is remembered.
 - **You can add the second dongle at any time**, while the app is running.
@@ -357,11 +363,13 @@ Dongles are told apart by serial number. Two with the same number still work, bu
 
 **Signal** shows what the dongle is hearing, ten times a second. It is the quickest way to see whether an antenna is working.
 
+![Real signals: aircraft on the left, and ships on their two channels on the right.](assets/signal.jpg)
+
 - **The upper graph** is strength across the band. Blue is the average, and orange holds the peaks for a moment.
 - **The waterfall** below shows the last 30 seconds of listening, newest at the top. Stronger signals are brighter.
-- **Aircraft** appear as scattered short dashes around 1090 MHz.
+- **Aircraft** appear as many short flecks around 1090 MHz, which can blend into bright bands when it is busy.
 - **Ships** appear as short bars on two channels, marked A and B.
-- **A steady vertical line** is usually interference from something nearby, such as a computer or power supply.
+- **A solid, unbroken vertical line** is usually interference from something nearby, such as a computer or power supply.
 - **Overload** means signals are too strong for the dongle. Move the antenna away from the transmitter.
 
 **Colour range** changes how strong a signal must be to look bright. **Pause** holds the picture still. With one dongle on **Both**, each band waits while the other has its turn.
@@ -386,6 +394,8 @@ The meter at the top shows the strongest signal in the last second, in decibels 
 **To compare antennas with ships**, look at how high the peaks go and how many bars appear, not at one reading. The reception test is better still, but one minute is short for ships, so run it several times.
 
 ### 12.4 Tools
+
+![The Tools page, with one finished reception test.](assets/tools.png)
 
 - **Reception test** listens for a minute, then lists the messages, how many aircraft or ships were heard, and the furthest. Name each test to compare antennas or places. Traffic varies, so repeat it a few times.
 - **Antenna length** works out the best length and metal plate size for any frequency.

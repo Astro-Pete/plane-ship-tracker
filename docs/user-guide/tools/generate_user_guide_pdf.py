@@ -166,8 +166,8 @@ def make_image(rel_path: str, caption=None):
     with PILImage.open(full) as im:
         iw, ih = im.size
 
-    # Scale to fit page width (max) but never upscale
-    scale = min(USABLE_W / iw, 1.0)
+    # Scale to fit page width (max), with small crops at 200 dots per inch
+    scale = min(USABLE_W / iw, 72 / 200)
     disp_w = iw * scale
     disp_h = ih * scale
     # Cap height at ~120mm so images don't dominate
