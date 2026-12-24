@@ -20,12 +20,15 @@ it is running just opens another map page.
 
 ### One dongle or two
 
-With one dongle, **Aircraft** and **Ships** at the top left choose what to receive. It can only
-do one at a time, and each needs its own antenna, so change that too. The app starts with
-whichever you used last.
+With one dongle, **Aircraft** and **Ships** at the top left choose what to receive.
+Each has its own best antenna, so change that too. **Both** takes turns: 10 seconds on aircraft,
+then 20 on ships. Everything heard stays listed between turns, and aircraft are moved along their
+last known course until they are heard again, for up to a minute. One antenna about 47 cm long
+suits both; see [Antenna lengths](docs/Antenna%20lengths.txt). The app starts with whichever you
+used last.
 
-With two dongles, one receives aircraft and the other ships, all the time. A **Both** button
-appears, and the page shows which dongle does what. If the antennas are the other way round, click
+With two dongles, one receives aircraft and the other ships, all the time. **Both**
+shows them together, and the page shows which dongle does what. If the antennas are the other way round, click
 **Swap dongles**; the choice is remembered. A second dongle can be plugged in at any time. If one
 drops out, the other carries on, and after 30 seconds without it the app goes back to working with
 one.
@@ -207,7 +210,8 @@ cargo test --release
 ```
 
 To try two dongles with only one, replay a recording of the other band as a pretend dongle. Make
-the recordings with `--record`; add `--no-real` to use no dongle at all:
+the recordings with `--record`; add `--no-real` to use no dongle at all,
+or `--one` for a single pretend dongle taking turns:
 
 ```bash
 cargo run --release --example pretend_dongle -- aircraft.iq ships.iq

@@ -13,7 +13,7 @@ use crate::aircraft::cpr::LatLon;
 pub enum Mode {
     Aircraft,
     Ships,
-    /// Both at once, which takes two dongles.
+    /// Both at once with two dongles, or in turn with one.
     Both,
 }
 

@@ -258,7 +258,7 @@ fn share(port: u16) -> Result<()> {
         println!("  {address}");
     }
     println!("Anyone on your network can open it. Press Ctrl+C to stop.");
-    station::run(&hub, Arc::new(UsbDongles), station::GRACE, || true);
+    station::run(&hub, Arc::new(UsbDongles), station::TIMING, || true);
     Ok(())
 }
 
@@ -268,7 +268,7 @@ fn serve_until_closed() -> Result<()> {
         .into_iter()
         .find_map(|port| map::serve(hub.clone(), port, Access::ThisComputer).ok())
         .context("ports 8080 to 8089 are all in use by other programs")?;
-    station::run(&hub, Arc::new(UsbDongles), station::GRACE, || !hub.presence.abandoned());
+    station::run(&hub, Arc::new(UsbDongles), station::TIMING, || !hub.presence.abandoned());
     eprintln!("Map page closed; stopping.");
     Ok(())
 }

@@ -34,12 +34,13 @@ pub struct Update<D: Demodulate> {
 pub type Updates<D> = mpsc::Receiver<Result<Update<D>>>;
 
 /// Decodes until `duration` on the decoder's clock, or until the returned channel is dropped.
+/// The thread hands back the source and decoder, to be used again.
 pub fn start<D: Demodulate>(
     mut source: Source,
     mut demod: D,
     mut recorder: Recorder,
     duration: f64,
-) -> (Updates<D>, JoinHandle<()>) {
+) -> (Updates<D>, JoinHandle<(Source, D)>) {
     let (tx, rx) = mpsc::sync_channel::<Result<Update<D>>>(64);
     let worker = thread::spawn(move || {
         loop {
@@ -71,6 +72,7 @@ pub fn start<D: Demodulate>(
                 break;
             }
         }
+        (source, demod)
     });
     (rx, worker)
 }

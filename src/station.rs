@@ -1,7 +1,7 @@
 //! Shares out the connected dongles: one for aircraft and one for ships, or a single
-//! dongle for whichever is being viewed.
+//! dongle for whichever is being viewed, taking turns if that is both.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -12,8 +12,17 @@ use crate::receiver::{self, Demodulate, Update};
 use crate::settings::{Jobs, Mode};
 use crate::{aircraft, ships};
 
-/// How long a missing dongle keeps its job, so that a USB dropout does not retune the other one.
-pub const GRACE: Duration = Duration::from_secs(30);
+pub struct Timing {
+    /// How long a missing dongle keeps its job, so that a USB dropout does not retune the other one.
+    pub grace: Duration,
+    /// How long one dongle spends on aircraft and then on ships, when doing both.
+    pub turns: [Duration; 2],
+}
+
+/// Aircraft send their position twice a second, so a short visit finds them all. Ships send
+/// theirs every few seconds to minutes, so need as much listening time as possible.
+pub const TIMING: Timing =
+    Timing { grace: Duration::from_secs(30), turns: [Duration::from_secs(10), Duration::from_secs(20)] };
 const TICK: Duration = Duration::from_millis(500);
 const KINDS: [Mode; 2] = [Mode::Aircraft, Mode::Ships];
 
@@ -29,6 +38,11 @@ pub trait Dongles: Send + Sync {
     fn connected(&self) -> Vec<Dongle>;
     /// Must return a source even if the dongle cannot be opened yet.
     fn open(&self, key: &str, tuning: &Tuning) -> Source;
+    /// Moves a dongle that is already open to another band.
+    fn retune(&self, mut source: Source, _key: &str, tuning: &Tuning) -> Source {
+        source.retune(tuning);
+        source
+    }
 }
 
 pub struct UsbDongles;
@@ -48,11 +62,11 @@ impl Dongles for UsbDongles {
 fn assign(present: &[String], now: &Jobs, saved: &Jobs, view: Mode) -> Jobs {
     let mut jobs = Jobs::default();
     if let [only] = present {
-        let job = match view {
-            Mode::Both => saved.job_of(only).or(now.job_of(only)).unwrap_or(Mode::Aircraft),
-            one => one,
-        };
-        jobs.set(job, Some(only.clone()));
+        for kind in KINDS {
+            if view == kind || view == Mode::Both {
+                jobs.set(kind, Some(only.clone()));
+            }
+        }
         return jobs;
     }
     for source in [saved, now] {
@@ -77,27 +91,30 @@ fn assign(present: &[String], now: &Jobs, saved: &Jobs, view: Mode) -> Jobs {
 
 struct Running {
     key: String,
+    /// What to receive; can be changed without closing the dongle.
+    plan: Arc<Mutex<Mode>>,
     stop: Arc<AtomicBool>,
     thread: JoinHandle<()>,
 }
 
 /// Receives until `keep_going` says otherwise.
-pub fn run(hub: &Arc<Hub>, dongles: Arc<dyn Dongles>, grace: Duration, keep_going: impl Fn() -> bool) {
+pub fn run(hub: &Arc<Hub>, dongles: Arc<dyn Dongles>, timing: Timing, keep_going: impl Fn() -> bool) {
     // Everything shares one clock, so what was heard before a switch keeps its age.
     let clock = Instant::now();
     let mut seen: Vec<(Dongle, Instant)> = Vec::new();
-    let mut running: [Option<Running>; 2] = [None, None];
+    // Two dongles, for aircraft and for ships, or one on its own for whatever is viewed.
+    let mut running: [Option<Running>; 3] = [None, None, None];
 
     while keep_going() {
         let now = Jobs {
-            aircraft: running[0].as_ref().map(|r| r.key.clone()),
-            ships: running[1].as_ref().map(|r| r.key.clone()),
+            aircraft: doing(&running, Mode::Aircraft),
+            ships: doing(&running, Mode::Ships),
         };
         let connected = dongles.connected();
-        let sharing = now.aircraft.is_some() && now.ships.is_some();
+        let sharing = running[0].is_some() && running[1].is_some();
         // On its own, a replacement dongle takes over from a missing one straight away.
         let patient = sharing || connected.is_empty();
-        seen.retain(|(d, at)| patient && at.elapsed() < grace && !connected.iter().any(|c| c.key == d.key));
+        seen.retain(|(d, at)| patient && at.elapsed() < timing.grace && !connected.iter().any(|c| c.key == d.key));
         seen.splice(0..0, connected.into_iter().map(|d| (d, Instant::now())));
 
         let present: Vec<String> = seen.iter().map(|(d, _)| d.key.clone()).collect();
@@ -113,15 +130,40 @@ pub fn run(hub: &Arc<Hub>, dongles: Arc<dyn Dongles>, grace: Duration, keep_goin
         drop(saved);
 
         // Release every dongle that is changing before opening any, as they may be swapping.
-        for (kind, slot) in KINDS.into_iter().zip(&mut running) {
-            if slot.as_ref().is_some_and(|r| Some(&r.key) != wanted.get(kind) || r.thread.is_finished()) {
+        let on_its_own = match (&wanted.aircraft, &wanted.ships) {
+            (Some(a), Some(b)) if a == b => Some((Mode::Both, a.clone())),
+            (Some(a), None) => Some((Mode::Aircraft, a.clone())),
+            (None, Some(b)) => Some((Mode::Ships, b.clone())),
+            _ => None,
+        };
+        let tasks = match on_its_own {
+            Some(task) => [None, None, Some(task)],
+            None => [
+                wanted.aircraft.clone().map(|key| (Mode::Aircraft, key)),
+                wanted.ships.clone().map(|key| (Mode::Ships, key)),
+                None,
+            ],
+        };
+        for (task, slot) in tasks.iter().zip(&mut running) {
+            let key = task.as_ref().map(|(_, key)| key);
+            if slot.as_ref().is_some_and(|r| Some(&r.key) != key || r.thread.is_finished()) {
                 stop(slot);
             }
         }
-        for (kind, slot) in KINDS.into_iter().zip(&mut running) {
-            if let (None, Some(key)) = (&slot, wanted.get(kind)) {
-                eprintln!("Listening for {} with {key}", kind.name());
-                *slot = Some(start(hub.clone(), dongles.clone(), kind, key.clone(), clock));
+        if tasks[2].as_ref().is_none_or(|(mode, _)| *mode != Mode::Both) {
+            *hub.turn.lock().unwrap() = None;
+        }
+        for (task, slot) in tasks.into_iter().zip(&mut running) {
+            let Some((mode, key)) = task else { continue };
+            if let Some(r) = slot {
+                let mut plan = r.plan.lock().unwrap();
+                if *plan != mode {
+                    eprintln!("Switching {key} to {}", mode.name());
+                    *plan = mode;
+                }
+            } else {
+                eprintln!("Listening for {} with {key}", mode.name());
+                *slot = Some(start(hub.clone(), dongles.clone(), mode, key, clock, timing.turns));
             }
         }
         let label = |key: &String| seen.iter().find(|(d, _)| d.key == *key).map(|(d, _)| d.label.clone());
@@ -145,6 +187,12 @@ pub fn run(hub: &Arc<Hub>, dongles: Arc<dyn Dongles>, grace: Duration, keep_goin
     running.iter_mut().for_each(stop);
 }
 
+/// The dongle receiving this kind.
+fn doing(running: &[Option<Running>], kind: Mode) -> Option<String> {
+    let does = |r: &&Running| [kind, Mode::Both].contains(&r.plan.lock().unwrap());
+    running.iter().flatten().find(does).map(|r| r.key.clone())
+}
+
 /// Waits until the dongle has been released.
 fn stop(slot: &mut Option<Running>) {
     if let Some(r) = slot.take() {
@@ -153,62 +201,133 @@ fn stop(slot: &mut Option<Running>) {
     }
 }
 
-fn start(hub: Arc<Hub>, dongles: Arc<dyn Dongles>, kind: Mode, key: String, clock: Instant) -> Running {
+fn start(
+    hub: Arc<Hub>,
+    dongles: Arc<dyn Dongles>,
+    kind: Mode,
+    key: String,
+    clock: Instant,
+    turns: [Duration; 2],
+) -> Running {
     let stop = Arc::new(AtomicBool::new(false));
-    let (stopping, name) = (stop.clone(), key.clone());
-    let thread = thread::spawn(move || match kind {
-        Mode::Ships => {
-            let source = dongles.open(&name, &ships::tuning(Gain::Max, 0));
-            listen(source, ships::demod::Demodulator::new(), &name, &stopping, clock, |u| {
+    let plan = Arc::new(Mutex::new(kind));
+    let session = Session { name: key.clone(), stop: stop.clone(), plan: plan.clone(), clock, problem: None };
+    let thread = thread::spawn(move || listen(&hub, &*dongles, session, turns));
+    Running { key, plan, stop, thread }
+}
+
+/// Receives what the plan says until told to stop, taking turns if that is both.
+fn listen(hub: &Hub, dongles: &dyn Dongles, mut session: Session, turns: [Duration; 2]) {
+    let tunings = [aircraft::tuning(Gain::Max, 0), ships::tuning(Gain::Max, 0)];
+    let mut planes = aircraft::demod::Demodulator::new();
+    let mut boats = ships::demod::Demodulator::new();
+    let mut ships_next = session.planned() == Mode::Ships;
+    let mut tuned = ships_next;
+    let mut source = dongles.open(&session.name, &tunings[tuned as usize]);
+    loop {
+        let mode = session.planned();
+        let both = mode == Mode::Both;
+        if !both {
+            ships_next = mode == Mode::Ships;
+        }
+        if tuned != ships_next {
+            tuned = ships_next;
+            source = dongles.retune(source, &session.name, &tunings[tuned as usize]);
+        }
+        *hub.turn.lock().unwrap() = both.then_some(KINDS[ships_next as usize]);
+        let turn = both.then_some(turns[ships_next as usize]);
+        // While taking turns, the kind not being received still ages and expires.
+        source = if ships_next {
+            let finished = session.receive(source, boats, turn, |u| {
                 let mut tracker = hub.ships.lock().unwrap();
                 u.frames.iter().for_each(|f| drop(tracker.update(f)));
                 tracker.expire(u.now);
-                tracker.problem = u.problem;
-            })
-        }
-        _ => {
-            let source = dongles.open(&name, &aircraft::tuning(Gain::Max, 0));
-            listen(source, aircraft::demod::Demodulator::new(), &name, &stopping, clock, |u| {
+                tracker.problem = u.problem.clone();
+                drop(tracker);
+                if both {
+                    let mut other = hub.aircraft.lock().unwrap();
+                    other.expire(u.now);
+                    other.problem = u.problem;
+                }
+            });
+            // Anything unexpected ends the thread, and `run` starts a new one.
+            let Some((idle, demod)) = finished else { return };
+            boats = demod;
+            idle
+        } else {
+            let finished = session.receive(source, planes, turn, |u| {
                 let mut tracker = hub.aircraft.lock().unwrap();
                 u.frames.iter().for_each(|f| drop(tracker.update(f)));
                 tracker.expire(u.now);
-                tracker.problem = u.problem;
-            })
+                tracker.problem = u.problem.clone();
+                drop(tracker);
+                if both {
+                    let mut other = hub.ships.lock().unwrap();
+                    other.expire(u.now);
+                    other.problem = u.problem;
+                }
+            });
+            // Anything unexpected ends the thread, and `run` starts a new one.
+            let Some((idle, demod)) = finished else { return };
+            planes = demod;
+            idle
+        };
+        let changed = session.planned() != mode;
+        // Without a new plan, only taking turns carries on; otherwise the source has ended.
+        if session.stop.load(Ordering::Relaxed) || !(both || changed) {
+            return;
         }
-    });
-    Running { key, stop, thread }
+        // This also makes a change to both start with the kind that was not being received.
+        ships_next = !ships_next;
+    }
 }
 
-fn listen<D: Demodulate>(
-    source: Source,
-    mut demod: D,
-    name: &str,
-    stop: &AtomicBool,
+struct Session {
+    name: String,
+    stop: Arc<AtomicBool>,
+    plan: Arc<Mutex<Mode>>,
     clock: Instant,
-    mut apply: impl FnMut(Update<D>),
-) {
-    demod.skip(clock.elapsed().as_secs_f64());
-    let (updates, worker) = receiver::start(source, demod, Recorder::none(), f64::INFINITY);
-    let mut problem = None;
-    // Updates keep coming even without a dongle, so `stop` is noticed within a few seconds.
-    for update in &updates {
-        match update {
-            Ok(u) => {
-                if u.problem != problem {
-                    problem = u.problem.clone();
-                    eprintln!("{name}: {}", problem.as_deref().unwrap_or("connected"));
-                }
-                apply(u);
-            }
-            Err(e) => eprintln!("{name}: {e:#}"),
-        }
-        if stop.load(Ordering::Relaxed) {
-            break;
-        }
+    problem: Option<String>,
+}
+
+impl Session {
+    fn planned(&self) -> Mode {
+        *self.plan.lock().unwrap()
     }
-    // Release the dongle before anything else opens it.
-    drop(updates);
-    let _ = worker.join();
+
+    /// Receives for the given time, or until told to stop or do something else. Returns once the source is idle.
+    fn receive<D: Demodulate>(
+        &mut self,
+        source: Source,
+        mut demod: D,
+        length: Option<Duration>,
+        mut apply: impl FnMut(Update<D>),
+    ) -> Option<(Source, D)> {
+        let now = self.clock.elapsed().as_secs_f64();
+        let mode = self.planned();
+        demod.skip((now - demod.now()).max(0.0));
+        let end = length.map_or(f64::INFINITY, |l| now + l.as_secs_f64());
+        let (updates, worker) = receiver::start(source, demod, Recorder::none(), end);
+        // Updates keep coming even without a dongle, so `stop` is noticed within a few seconds.
+        for update in &updates {
+            match update {
+                Ok(u) => {
+                    if u.problem != self.problem {
+                        self.problem = u.problem.clone();
+                        eprintln!("{}: {}", self.name, self.problem.as_deref().unwrap_or("connected"));
+                    }
+                    apply(u);
+                }
+                Err(e) => eprintln!("{}: {e:#}", self.name),
+            }
+            if self.stop.load(Ordering::Relaxed) || self.planned() != mode {
+                break;
+            }
+        }
+        // Release the dongle before anything else opens it.
+        drop(updates);
+        worker.join().ok()
+    }
 }
 
 #[cfg(test)]
@@ -216,7 +335,6 @@ mod tests {
     use super::*;
     use crate::settings::Settings;
     use std::path::PathBuf;
-    use std::sync::Mutex;
 
     fn jobs(aircraft: &str, ships: &str) -> Jobs {
         let key = |s: &str| (!s.is_empty()).then(|| s.to_string());
@@ -231,11 +349,10 @@ mod tests {
         };
         let none = || jobs("", "");
         check("", none(), jobs("A", "B"), Mode::Both, none());
-        // One dongle follows the view, unless that is both.
+        // One dongle follows the view.
         check("A", none(), none(), Mode::Ships, jobs("", "A"));
         check("B", none(), jobs("A", "B"), Mode::Aircraft, jobs("B", ""));
-        check("B", none(), jobs("A", "B"), Mode::Both, jobs("", "B"));
-        check("B", jobs("", "B"), none(), Mode::Both, jobs("", "B"));
+        check("B", none(), jobs("A", "B"), Mode::Both, jobs("B", "B"));
         // Two share the work whatever the view.
         check("A B", none(), none(), Mode::Ships, jobs("A", "B"));
         check("B A", none(), jobs("A", "B"), Mode::Both, jobs("A", "B"));
@@ -265,6 +382,10 @@ mod tests {
             self.in_use.lock().unwrap().push((key.into(), tuning.frequency_hz));
             Source::recording(&self.file, Some(tuning.sample_rate_hz)).unwrap()
         }
+
+        fn retune(&self, _: Source, key: &str, tuning: &Tuning) -> Source {
+            self.open(key, tuning)
+        }
     }
 
     #[test]
@@ -281,7 +402,8 @@ mod tests {
         let worker = {
             let (hub, dongles, going) = (hub.clone(), dongles.clone(), going.clone());
             thread::spawn(move || {
-                run(&hub, dongles, Duration::from_secs(2), || going.load(Ordering::Relaxed))
+                let timing = Timing { grace: Duration::from_secs(2), turns: [Duration::from_millis(600); 2] };
+                run(&hub, dongles, timing, || going.load(Ordering::Relaxed))
             })
         };
         let wait_for = |what: &str, aircraft: &str, ships: &str| {
@@ -312,6 +434,25 @@ mod tests {
         assert_eq!(hub.aircraft.lock().unwrap().problem.as_deref(), Some("no dongle connected"));
         *dongles.plugged.lock().unwrap() = vec!["A", "B"];
         wait_for("both back", "B", "A");
+        assert_eq!(*hub.turn.lock().unwrap(), None);
+
+        // One dongle takes turns when asked for both, and both kinds keep time.
+        hub.choose(Mode::Both).unwrap();
+        *dongles.plugged.lock().unwrap() = vec!["A"];
+        wait_for("taking turns", "A", "A");
+        let before = dongles.in_use.lock().unwrap().len();
+        thread::sleep(Duration::from_millis(3500));
+        let bands: Vec<u32> = dongles.in_use.lock().unwrap()[before..].iter().map(|(_, f)| *f).collect();
+        assert!(bands.len() >= 3 && bands.windows(2).all(|w| w[0] != w[1]), "{bands:?}");
+        assert!(hub.turn.lock().unwrap().is_some());
+        let (planes, boats) = (hub.aircraft.lock().unwrap().now(), hub.ships.lock().unwrap().now);
+        assert!((planes - boats).abs() < 0.2, "{planes} {boats}");
+        hub.choose(Mode::Ships).unwrap();
+        wait_for("ships only", "", "A");
+        thread::sleep(Duration::from_millis(800));
+        assert_eq!(*hub.turn.lock().unwrap(), None);
+        let last = dongles.in_use.lock().unwrap().last().cloned();
+        assert_eq!(last, Some(("A".into(), ships::FREQUENCY_HZ)));
 
         going.store(false, Ordering::Relaxed);
         worker.join().unwrap();

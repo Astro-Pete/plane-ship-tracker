@@ -1,7 +1,9 @@
-//! Tests two-dongle reception with one dongle, or none: a pretend dongle replays a
+//! Tests reception with two dongles while having one, or none: a pretend dongle replays a
 //! recording of whichever band it is given, over and over.
 //!
-//!     cargo run --release --example pretend_dongle -- aircraft.iq ships.iq [--no-real]
+//!     cargo run --release --example pretend_dongle -- aircraft.iq ships.iq [--no-real | --one]
+//!
+//! `--one` pretends to have a single dongle, to test taking turns.
 //!
 //! Then open http://localhost:8090. It stops when the page is closed. Settings are kept
 //! apart from the app's own.
@@ -20,12 +22,13 @@ struct Pretend {
     aircraft: PathBuf,
     ships: PathBuf,
     real: bool,
+    count: usize,
 }
 
 impl Dongles for Pretend {
     fn connected(&self) -> Vec<Dongle> {
         let mut list = if self.real { UsbDongles.connected() } else { Vec::new() };
-        for n in 1..=if self.real { 1 } else { 2 } {
+        for n in 1..=self.count {
             list.push(Dongle { key: format!("pretend{n}"), label: format!("Pretend dongle {n}") });
         }
         list
@@ -38,13 +41,22 @@ impl Dongles for Pretend {
         let file = if tuning.frequency_hz == ships::FREQUENCY_HZ { &self.ships } else { &self.aircraft };
         Source::recording(file, Some(tuning.sample_rate_hz)).expect("recording should be readable")
     }
+
+    fn retune(&self, source: Source, key: &str, tuning: &Tuning) -> Source {
+        if key.starts_with("pretend") { self.open(key, tuning) } else { UsbDongles.retune(source, key, tuning) }
+    }
 }
 
 fn main() -> Result<()> {
     let mut args = std::env::args().skip(1);
     let mut file = || args.next().map(PathBuf::from).context("give an aircraft recording, then a ship recording");
     let (aircraft, ships) = (file()?, file()?);
-    let real = args.next().as_deref() != Some("--no-real");
+    let option = args.next();
+    let (real, count) = match option.as_deref() {
+        Some("--no-real") => (false, 2),
+        Some("--one") => (false, 1),
+        _ => (true, 1),
+    };
     // Fail now rather than on a background thread.
     std::fs::File::open(&aircraft).with_context(|| format!("could not open {}", aircraft.display()))?;
     std::fs::File::open(&ships).with_context(|| format!("could not open {}", ships.display()))?;
@@ -54,6 +66,6 @@ fn main() -> Result<()> {
     let hub = Arc::new(Hub::new(location, 120.0, true, Settings::at(folder.join("receiver.json"))));
     println!("{}", map::serve(hub.clone(), 8090, plane_ship_tracker::access::Access::ThisComputer)?);
     let page = hub.clone();
-    station::run(&hub, Arc::new(Pretend { aircraft, ships, real }), station::GRACE, || !page.presence.abandoned());
+    station::run(&hub, Arc::new(Pretend { aircraft, ships, real, count }), station::TIMING, || !page.presence.abandoned());
     Ok(())
 }

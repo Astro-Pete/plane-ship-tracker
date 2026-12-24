@@ -73,8 +73,8 @@ fn find_device(wanted: Option<&str>) -> Result<(String, DeviceDescriptor)> {
 }
 
 pub enum Source {
-    /// `reader` is empty while disconnected.
-    Dongle { reader: Option<AsyncReadHandle>, label: String, key: String, tuning: Tuning },
+    /// `reader` is empty while disconnected. Samples from before `generation` have an old tuning.
+    Dongle { reader: Option<AsyncReadHandle>, generation: u64, label: String, key: String, tuning: Tuning },
     Recording { file: File, label: String, pace: Option<(Instant, u64, f64)> },
 }
 
@@ -106,13 +106,14 @@ impl Source {
         let reader = sdr
             .into_async_reader(0, CHUNK_BYTES)
             .map_err(|e| anyhow!("could not start streaming: {e}"))?;
-        Ok(Source::Dongle { reader: Some(reader), label, key, tuning: tuning.clone() })
+        Ok(Source::Dongle { reader: Some(reader), generation: 0, label, key, tuning: tuning.clone() })
     }
 
     /// The named dongle, or if it is not ready, a source that waits for it.
     pub fn dongle_when_ready(key: &str, tuning: &Tuning) -> Self {
         Self::dongle(Some(key), tuning).unwrap_or_else(|_| Source::Dongle {
             reader: None,
+            generation: 0,
             label: "no dongle".into(),
             key: key.into(),
             tuning: tuning.clone(),
@@ -128,6 +129,20 @@ impl Source {
         let fresh = Self::dongle(Some(key.as_str()), tuning)?;
         *self = fresh;
         Ok(())
+    }
+
+    /// Changes band without closing the dongle. If that fails, it is reopened by `reconnect`.
+    /// Does nothing to a recording.
+    pub fn retune(&mut self, new: &Tuning) {
+        let Source::Dongle { reader, generation, tuning, .. } = self else { return };
+        *tuning = new.clone();
+        let Some(control) = reader.as_ref().map(|r| r.control_handle()) else { return };
+        let changed =
+            control.set_sample_rate(new.sample_rate_hz).and_then(|_| control.set_center_freq(new.frequency_hz));
+        match changed {
+            Ok(latest) => *generation = latest,
+            Err(_) => *reader = None,
+        }
     }
 
     pub fn is_dongle(&self) -> bool {
@@ -160,9 +175,9 @@ impl Source {
     /// Next block of interleaved 8-bit IQ; `None` when the source ends.
     pub fn next_chunk(&mut self) -> Result<Option<Vec<u8>>> {
         match self {
-            Source::Dongle { reader, .. } => loop {
+            Source::Dongle { reader, generation, .. } => loop {
                 match reader.as_ref().and_then(|r| r.recv()) {
-                    Some(Ok(AsyncReadEvent::Samples { data, .. })) => return Ok(Some(data)),
+                    Some(Ok(AsyncReadEvent::Samples { data, generation: g })) if g >= *generation => return Ok(Some(data)),
                     Some(Ok(_)) => {}
                     Some(Err(e)) => bail!("lost the dongle: {e}"),
                     None if reader.is_none() => bail!("dongle not connected"),

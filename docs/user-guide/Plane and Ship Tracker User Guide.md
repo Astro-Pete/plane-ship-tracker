@@ -29,8 +29,8 @@ It runs on a Mac, a Windows PC, a Linux computer or a Raspberry Pi. The app work
 | What is sent | Callsign, altitude, speed, track, position, squawk | Name, type, speed, course, position, destination, size |
 | Typical range | Often 100 miles or more | About 10 to 40 miles, so you need to be near the coast or a busy river |
 
-- **One dongle** receives aircraft or ships, whichever you choose.
-- **Two dongles** receive both at the same time.
+- **One dongle** receives aircraft or ships, or takes turns between them.
+- **Two dongles** receive both all the time.
 
 *Safety: this is for interest only. Never use it for navigation, collision avoidance or flying. Some aircraft and vessels send no signal, and what others send can be wrong.*
 
@@ -226,7 +226,7 @@ Setting your location adds range rings to the map and fills in every distance. I
 
 | Part | What it does |
 |---|---|
-| **Aircraft**, **Ships**, **Both** | Choose what to receive or show. **Both** needs two dongles (section 11) |
+| **Aircraft**, **Ships**, **Both** | Choose what to receive or show. With one dongle, **Both** takes turns (section 11) |
 | **Show table** | Swaps the map for a table of everything (section 10) |
 | Status line | How many have been heard, or what is wrong |
 | Filter box | Narrows down what is shown (section 9) |
@@ -240,7 +240,8 @@ Each aircraft points the way it is flying, with its callsign beside it.
 
 - **Colour shows altitude**, from orange near the ground, through green and blue, to purple at 40,000 feet. The key is at the bottom right.
 - **Red** means the aircraft is signalling an emergency.
-- **Faded** means it has not sent a position for 15 seconds.
+- **Faded** means it has not sent a position for 15 seconds, or a minute while one dongle is taking turns.
+- **A dotted line ahead of the track** leads to an estimated position (section 11.1).
 - **A round dot** means its direction is not known yet.
 
 The shape shows the kind of aircraft: airliner, light aeroplane, fast jet, helicopter, glider, balloon, microlight, drone or ground vehicle. Heavy aircraft are drawn larger. If the kind is not known, the airliner shape is used.
@@ -315,9 +316,20 @@ Click **Show table** to see every value for everything heard, and **Show map** t
 - **A dash** means the value is not known. **Three dots** mean it is still being looked up.
 - **Grey rows** have not been heard recently.
 
-## 11. Using Two Dongles
+## 11. Aircraft and Ships Together
 
-With two dongles plugged in, one receives aircraft and the other ships, all the time. There is nothing to set up: a **Both** button appears, and the page shows which dongle is doing what.
+### 11.1 With One Dongle
+
+Click **Both**, and the dongle takes turns: 10 seconds on aircraft, then 20 on ships. The page shows which it is listening for.
+
+- **Nothing disappears between turns.** Aircraft stay for two minutes after they were last heard, and ships for 15.
+- **Aircraft keep moving during the ships' turn.** They are drawn slightly faded, at an estimated position along their last known course, with a dotted line from the last real one. This stops after a minute without a signal. Estimates never become part of the track, and a turning aircraft will jump when it is next heard.
+- **Some ship messages are missed**, so names and moored ships take longer to appear.
+- **Use one antenna length for both:** about 47 cm for each element. It is a compromise, and aircraft may fade at some distances.
+
+### 11.2 With Two Dongles
+
+With two dongles plugged in, one receives aircraft and the other ships, all the time. There is nothing to set up: click **Both** to see them together. The page shows which dongle is doing what.
 
 - **If the antennas are the wrong way round**, click **Swap dongles**. The choice is remembered.
 - **You can add the second dongle at any time**, while the app is running.
@@ -420,6 +432,6 @@ It is not affiliated with any of these projects, or with the makers of the dongl
 ### 16.1 Version 0.1
 
 - First version: aircraft and ships on a live map, with tracks, details, filters and a table.
-- One dongle, or two at once.
+- One dongle, taking turns if you want both, or two at once.
 - Mac, Windows, Linux and Raspberry Pi.
 - Always-on mode, for opening the map from other devices at home.

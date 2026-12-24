@@ -34,8 +34,10 @@ pub struct Hub {
     switchable: bool,
     /// Which dongle should do what, when there are two.
     pub jobs: Mutex<Jobs>,
-    /// The dongles in use now, by description.
+    /// The dongles in use now, by description. The same one twice if it is taking turns.
     pub receiving: Mutex<Jobs>,
+    /// What a dongle that is taking turns is receiving at the moment.
+    pub turn: Mutex<Option<Mode>>,
     pub settings: Settings,
     pub presence: Arc<Presence>,
 }
@@ -50,6 +52,7 @@ impl Hub {
             switchable,
             jobs: Mutex::new(settings.load_jobs()),
             receiving: Mutex::default(),
+            turn: Mutex::default(),
             settings,
             presence: Arc::default(),
         }
@@ -60,18 +63,14 @@ impl Hub {
         *self.mode.lock().unwrap()
     }
 
-    /// What can be shown: both kinds need a dongle each.
-    fn mode(&self) -> Mode {
-        match (self.chosen_mode(), &*self.receiving.lock().unwrap()) {
-            (Mode::Both, Jobs { aircraft: None, ships: Some(_) }) => Mode::Ships,
-            (Mode::Both, Jobs { ships: None, .. }) => Mode::Aircraft,
-            (mode, _) => mode,
-        }
+    pub fn choose(&self, mode: Mode) -> Result<()> {
+        *self.mode.lock().unwrap() = mode;
+        self.settings.save_mode(mode)
     }
 
     fn two_dongles(&self) -> bool {
         let r = self.receiving.lock().unwrap();
-        r.aircraft.is_some() && r.ships.is_some()
+        r.aircraft.is_some() && r.ships.is_some() && r.aircraft != r.ships
     }
 
     pub fn swap_dongles(&self) -> Result<()> {
@@ -169,13 +168,7 @@ fn change(hub: &Hub, url: &str, content_type: &str, body: &str) -> Reply {
         }
         ("/api/receiver", _) => return (400, "text/plain", "Invalid location".into()),
         ("/api/mode", Ok(v)) if hub.switchable => match v.as_str().and_then(Mode::from_name) {
-            Some(Mode::Both) if !hub.two_dongles() => {
-                return (409, "text/plain", "this needs two dongles".into());
-            }
-            Some(mode) => {
-                *hub.mode.lock().unwrap() = mode;
-                hub.settings.save_mode(mode)
-            }
+            Some(mode) => hub.choose(mode),
             None => return (400, "text/plain", "Unknown mode".into()),
         },
         ("/api/swap", Ok(_)) if hub.two_dongles() => hub.swap_dongles(),
@@ -200,7 +193,7 @@ fn respond(hub: &Hub, url: &str) -> Reply {
 }
 
 fn state(hub: &Hub) -> Value {
-    let mode = hub.mode();
+    let mode = hub.chosen_mode();
     let mut now = 0.0;
     let mut problems = Vec::new();
     let mut items = Vec::new();
@@ -219,9 +212,11 @@ fn state(hub: &Hub) -> Value {
         receiver = t.receiver;
         items.extend(ship_list(&t));
     }
+    // One dongle doing both has the same problem with each.
+    let differ = problems.windows(2).any(|p| p[0].1 != p[1].1) || problems.len() == 1;
     let problem = match mode {
-        Mode::Both => problems.iter().map(|(kind, p)| format!("{kind}: {p}")).collect::<Vec<_>>().join(". "),
-        _ => problems.into_iter().map(|(_, p)| p).collect(),
+        Mode::Both if differ => problems.iter().map(|(kind, p)| format!("{kind}: {p}")).collect::<Vec<_>>().join(". "),
+        _ => problems.into_iter().next().map(|(_, p)| p).unwrap_or_default(),
     };
     let receiving = hub.receiving.lock().unwrap().clone();
     json!({
@@ -229,6 +224,8 @@ fn state(hub: &Hub) -> Value {
         "switchable": hub.switchable,
         // Set only when each kind has its own dongle.
         "dongles": hub.two_dongles().then(|| json!({ "aircraft": receiving.aircraft, "ships": receiving.ships })),
+        // What one dongle is receiving at the moment, if it is taking turns.
+        "turn": hub.turn.lock().unwrap().map(Mode::name),
         "now": now,
         "problem": (!problem.is_empty()).then_some(problem),
         "receiver": receiver.map(|r| [r.lat, r.lon]),
@@ -303,7 +300,7 @@ fn ship_list(tracker: &ships::tracker::Tracker) -> Vec<Value> {
 /// Trails are fetched only when the page loads or wakes up; it extends them itself.
 fn trails(hub: &Hub) -> Value {
     let points = |trail: &[LatLon]| json!(trail.iter().map(|p| [p.lat, p.lon]).collect::<Vec<_>>());
-    let mode = hub.mode();
+    let mode = hub.chosen_mode();
     let mut all = serde_json::Map::new();
     if mode != Mode::Ships {
         let t = hub.aircraft.lock().unwrap();
@@ -376,9 +373,19 @@ mod tests {
     }
 
     #[test]
-    fn shows_both_only_with_two_dongles() {
+    fn shows_both_with_one_dongle_or_two() {
         let h = hub("both");
-        assert_eq!(change(&h, "/api/mode", JSON, "\"both\"").0, 409);
+        // One dongle, taking turns.
+        *h.receiving.lock().unwrap() = Jobs { aircraft: Some("One".into()), ships: Some("One".into()) };
+        *h.turn.lock().unwrap() = Some(Mode::Ships);
+        assert_eq!(change(&h, "/api/mode", JSON, "\"both\"").0, 200);
+        for problem in [&mut h.aircraft.lock().unwrap().problem, &mut h.ships.lock().unwrap().problem] {
+            *problem = Some("lost".into());
+        }
+        let v = get(&h, "/api/state");
+        assert_eq!((v["turn"].as_str(), v["problem"].as_str()), (Some("ships"), Some("lost")));
+        assert_eq!(v["items"].as_array().unwrap().len(), 2);
+        h.aircraft.lock().unwrap().problem = None;
         assert_eq!(change(&h, "/api/swap", JSON, "null").0, 404);
         assert!(get(&h, "/api/state")["dongles"].is_null());
 
@@ -391,10 +398,6 @@ mod tests {
         let kinds: Vec<_> = v["items"].as_array().unwrap().iter().map(|i| i["what"].as_str().unwrap()).collect();
         assert_eq!(kinds, ["aircraft", "ship"]);
         assert_eq!(get(&h, "/api/trails").as_object().unwrap().len(), 2);
-
-        // With one dongle left, show what it receives.
-        h.receiving.lock().unwrap().aircraft = None;
-        assert_eq!(get(&h, "/api/state")["mode"], "ships");
     }
 
     #[test]

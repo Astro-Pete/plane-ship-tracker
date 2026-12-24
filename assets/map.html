@@ -76,7 +76,7 @@
   #mode .button:first-child { border-radius: 4px 0 0 4px; }
   #mode .button { padding: 5px 8px; }
   #mode .button:not(:first-child) { border-left: 0; }
-  #mode .button.last { border-radius: 0 4px 4px 0; }
+  #mode .button:last-child { border-radius: 0 4px 4px 0; }
   #dongles { margin: 6px 0; color: #5a6570; font-size: 12px; overflow-wrap: anywhere; }
   #dongles[hidden] { display: none; }
   #swap { margin-top: 4px; }
@@ -88,6 +88,7 @@
   .plane { background: none; border: 0; }
   .plane svg { display: block; width: 100%; height: 100%; overflow: visible; }
   .plane.stale { opacity: .45; }
+  .plane.estimated { opacity: .7; }
   .plane.selected svg { filter: drop-shadow(0 0 4px #000); }
   .leaflet-tooltip.name { padding: 0 4px; font-weight: 600; font-size: 11px; border: 0; box-shadow: 0 0 2px #0006; }
   .leaflet-tooltip.name::before { display: none; }
@@ -107,7 +108,7 @@
 </head>
 <body>
 <aside>
-  <header><button type="button" class="button" id="view">Show table</button><h1 id="title">Aircraft</h1><div id="mode" role="group" aria-label="What to receive" hidden><button type="button" class="button" value="aircraft">Aircraft</button><button type="button" class="button" value="ships">Ships</button><button type="button" class="button" value="both" hidden>Both</button></div><div id="status" role="status">Connecting…</div>
+  <header><button type="button" class="button" id="view">Show table</button><h1 id="title">Aircraft</h1><div id="mode" role="group" aria-label="What to receive" hidden><button type="button" class="button" value="aircraft">Aircraft</button><button type="button" class="button" value="ships">Ships</button><button type="button" class="button" value="both">Both</button></div><div id="status" role="status">Connecting…</div>
     <div id="dongles" hidden><div></div><div></div><button type="button" class="button" id="swap" title="Use this if each dongle has the other one's antenna">Swap dongles</button></div>
     <div id="location"><button type="button" class="button" id="place">Set my location</button> <button type="button" class="button" id="forget" hidden>Remove</button></div>
     <div id="hint" role="status" hidden></div></header>
@@ -137,7 +138,8 @@ L.control.scale({ position: 'bottomleft' }).addTo(map);
 
 const tracks = L.layerGroup().addTo(map);
 const receiver = L.layerGroup().addTo(map);
-let mode = 'aircraft'; // What is shown: 'aircraft', 'ships', or 'both' if there are two dongles.
+let mode = 'aircraft'; // What is shown: 'aircraft', 'ships' or 'both'.
+let turn = null; // What one dongle is receiving now, if it is taking turns.
 const isShip = a => a.what === 'ship';
 const layers = L.control.layers(null, { 'Tracks': tracks }, { collapsed: false }).addTo(map);
 
@@ -252,7 +254,18 @@ function kindOf(a) {
 }
 
 const name = a => (isShip(a) ? a.name : a.callsign) || a.id;
-const staleAfter = a => isShip(a) ? 400 : 15; // Seconds; moored ships report every few minutes.
+// Seconds; moored ships report every few minutes, and aircraft go unheard during the ships' turn.
+const staleAfter = a => isShip(a) ? 400 : turn ? ESTIMATE_S : 15;
+// While one dongle takes turns, aircraft are moved along their last known course between
+// positions. A turning aircraft would soon be in the wrong place, so not for long.
+const ESTIMATE_S = 60;
+function estimate(a) {
+  const age = a.position_age;
+  if (!turn || isShip(a) || a.on_ground || a.airspeed || !a.speed_kt || a.heading == null) return null;
+  if (age < 2 || age > ESTIMATE_S) return null;
+  const nm = a.speed_kt * age / 3600, course = a.heading * Math.PI / 180, [lat, lon] = a.position;
+  return [lat + nm * Math.cos(course) / 60, lon + nm * Math.sin(course) / 60 / Math.cos(lat * Math.PI / 180)];
+}
 const number = v => Math.round(v).toLocaleString('en-GB');
 const altitude = a => a.on_ground ? 'ground' : a.altitude_ft == null ? '–' : number(a.altitude_ft) + ' ft';
 
@@ -312,11 +325,17 @@ function drawReceiver(at) {
   layers.addOverlay(receiver, 'My location and range rings');
 }
 
+function removePlane(p) {
+  p.marker.remove();
+  tracks.removeLayer(p.line);
+  tracks.removeLayer(p.guess);
+}
 function drawPlane(a, show) {
   let p = planes.get(a.id);
   if (!p) {
     p = { trail: [], icon: '' };
     p.line = L.polyline([], { weight: 2, opacity: .7, interactive: false });
+    p.guess = L.polyline([], { weight: 2, opacity: .7, dashArray: '2 5', interactive: false });
     p.marker = L.marker(a.position, { icon: L.divIcon(), title: a.id })
       .bindTooltip('', { permanent: true, direction: 'right', offset: [14, 0], className: isShip(a) ? 'name ship' : 'name' })
       .on('click', e => { L.DomEvent.stop(e); placing ? place(map.mouseEventToLatLng(e.originalEvent)) : select(a.id); });
@@ -326,20 +345,25 @@ function drawPlane(a, show) {
   if (!last || last[0] !== a.position[0] || last[1] !== a.position[1]) {
     p.trail.push(a.position);
     p.line.setLatLngs(p.trail);
-    p.marker.setLatLng(a.position);
   }
+  // Estimates are drawn dashed and never join the track.
+  const guess = estimate(a);
+  p.marker.setLatLng(guess || a.position);
+  p.guess.setLatLngs(guess ? [a.position, guess] : []);
   // Filtered-out aircraft stay up to date, so their tracks are complete when shown again.
   if (p.shown !== show) {
     p.shown = show;
-    if (show) { p.marker.addTo(map); tracks.addLayer(p.line); } else { p.marker.remove(); tracks.removeLayer(p.line); }
+    if (show) { p.marker.addTo(map); tracks.addLayer(p.line); tracks.addLayer(p.guess); }
+    else removePlane(p);
   }
   const isSelected = selected === a.id;
   p.line.setStyle({ color: colour(a), weight: isSelected ? 4 : 2 });
+  p.guess.setStyle({ color: colour(a) });
   p.marker.setTooltipContent(name(a));
   p.marker.setZIndexOffset(isSelected ? 1000 : 0);
   p.marker.getElement()?.setAttribute('title', name(a));
   p.marker.getTooltip().getElement()?.classList.toggle('chosen', isSelected);
-  const classes = 'plane' + (a.position_age > staleAfter(a) ? ' stale' : '') + (isSelected ? ' selected' : '');
+  const classes = 'plane' + (a.position_age > staleAfter(a) ? ' stale' : '') + (guess ? ' estimated' : '') + (isSelected ? ' selected' : '');
   const kind = shapeOf(a), size = kind.size || 30, heading = direction(a);
   // Without a heading, a circle avoids suggesting a direction.
   const shape = kind.upright ? kind.draw(colour(a)) : heading == null ? CIRCLE(colour(a)) :
@@ -758,7 +782,7 @@ function drawDetails() {
     ['Climb', a.vertical_fpm == null ? '–' : number(a.vertical_fpm) + ' ft/min'],
     [a.airspeed ? 'Airspeed' : 'Ground speed', a.speed_kt == null ? '–' : number(a.speed_kt) + ' kt'],
     [a.airspeed ? 'Heading' : 'Track', a.heading == null ? '–' : Math.round(a.heading) + '°'],
-    ['Position', a.position ? a.position.map(v => v.toFixed(4)).join(', ') : 'not received yet'],
+    [estimate(a) ? 'Last position' : 'Position', a.position ? a.position.map(v => v.toFixed(4)).join(', ') : 'not received yet'],
     ['Distance', a.distance_nm == null ? null : a.distance_nm.toFixed(1) + ' nm'],
     ['Signal', a.rssi_dbfs.toFixed(1) + ' dB'],
     ['Last heard', Math.round(a.age) + ' s ago'],
@@ -779,7 +803,7 @@ function render() {
   for (const a of latest) if (a.position) drawPlane(a, visible.includes(a));
   for (const [id, p] of planes) {
     if (!latest.some(a => a.id === id && a.position)) {
-      p.marker.remove(); tracks.removeLayer(p.line); planes.delete(id);
+      removePlane(p); planes.delete(id);
     }
   }
   drawList();
@@ -817,7 +841,7 @@ async function loadTrails() {
 function setMode(next) {
   mode = next;
   FIELDS = { aircraft: AIRCRAFT_FIELDS, ships: SHIP_FIELDS, both: BOTH_FIELDS }[mode];
-  for (const p of planes.values()) { p.marker.remove(); tracks.removeLayer(p.line); }
+  for (const p of planes.values()) removePlane(p);
   planes.clear();
   rows.clear();
   $('list').replaceChildren();
@@ -860,10 +884,14 @@ $('swap').onclick = async () => {
   }
 };
 function drawDongles(dongles) {
-  const [aircraft, ships] = $('dongles').children, [,, both] = $('mode').children;
-  $('dongles').hidden = both.hidden = !dongles;
-  for (const b of $('mode').children) b.classList.toggle('last', b.value === (dongles ? 'both' : 'ships'));
-  if (!dongles) return;
+  const [aircraft, ships] = $('dongles').children;
+  $('dongles').hidden = !dongles && !turn;
+  $('swap').hidden = !dongles;
+  if (!dongles) {
+    aircraft.textContent = turn ? `One dongle, taking turns. Now listening for ${turn}.` : '';
+    ships.textContent = '';
+    return;
+  }
   aircraft.textContent = 'Aircraft: ' + dongles.aircraft;
   ships.textContent = 'Ships: ' + dongles.ships;
 }
@@ -890,6 +918,7 @@ async function update() {
     if (data.mode !== mode || !FIELDS) setMode(data.mode);
     $('mode').hidden = !data.switchable;
     $('title').hidden = data.switchable;
+    turn = data.turn;
     drawDongles(data.dongles);
     latest = data.items;
     drawReceiver(data.receiver);

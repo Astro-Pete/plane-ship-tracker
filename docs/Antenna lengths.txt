@@ -74,9 +74,9 @@ good near the horizon, but poor about 10 degrees up, which is where an
 airliner at 35,000 ft is when roughly 30 nautical miles away. Expect
 aircraft to fade at some distances and return. Ships are not affected.
 
-So 47 cm is for convenience, when you want to switch between the two
-without touching the antenna. It does not beat a 6.5 cm antenna for
-aircraft.
+So 47 cm is for convenience: use it with the app's Both button, where
+one dongle takes turns between the two. It does not beat a 6.5 cm
+antenna for aircraft.
 
 
 OTHER COMBINATIONS
@@ -117,12 +117,40 @@ horizon, and it is too short for ships.
 
 Getting the most from the base:
 
-- Stand it on metal, ideally in the middle of a sheet. About 15 cm
-  across is enough for aircraft; ships need nearer 90 cm. A baking
-  tray, filing cabinet or metal shelf beats a wooden sill.
+- Stand it on metal, in the middle of a sheet. See METAL PLATE SIZES.
 - Keep the RG58 cable short. It loses roughly half a decibel per metre
   for aircraft, and much less for ships. Put the dongle, or the
   Raspberry Pi, near the antenna instead.
+
+
+METAL PLATE SIZES
+
+A single whip or telescopic antenna needs metal under it, which acts
+as the missing other half. Without it the antenna still receives, but
+less predictably and with more noise. A dipole does not need a plate.
+
+Aim for at least a quarter of a wavelength of metal in every direction
+from the base:
+
+  Use                       Antenna                  Plate, across
+  ---------------------------------------------------------------------
+  Aircraft                  Telescopic, 6.5 or 19.5  14 cm or more
+  868 MHz sensors           4.5 inch whip            17 cm or more
+  433 MHz sensors           10.5 inch whip           35 cm or more
+  Ships                     Telescopic, 44 cm        about 90 cm
+  Aircraft and ships        Telescopic, 47 cm        about 90 cm
+
+If you want only one plate, 30 cm square is a practical size: plenty
+for aircraft, and still some help for ships.
+
+- Steel is easiest, as a magnetic base grips it. Aluminium and copper
+  work just as well, but the magnet will not hold.
+- Put the base in the middle. Paint is fine, and the plate does not
+  need to be earthed.
+- For ships, a radiator, filing cabinet, fridge top or metal shed roof
+  will do, or kitchen foil taped to card.
+- Outdoors, fix the plate down so the rod cannot blow it over, and keep
+  the connectors dry.
 
 
 BETTER THAN ONE LENGTH
