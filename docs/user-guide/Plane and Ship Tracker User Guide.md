@@ -507,7 +507,7 @@ If it still overloads at low gain, move the antenna away from the transmitter th
 
 ### 12.5 Tools
 
-![The Tools page, with one finished reception test.](assets/tools.png)
+![The Tools page, with a feeder connected.](assets/tools.png)
 
 - **Reception test** listens for a minute, then lists the messages, how many aircraft or ships were heard, and the furthest. Name each test to compare antennas or places. Traffic varies, so repeat it a few times.
 - **Antenna length** works out the best length and metal plate size for any frequency.

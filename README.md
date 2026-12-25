@@ -38,7 +38,7 @@ on your computer and shows them in your web browser. The decoders are its own, w
 | Ships in harbour | Spectrum and waterfall |
 |---|---|
 | ![Ships moored in a harbour, with their names](docs/user-guide/assets/map-ships.jpg) | ![Aircraft and ship signals on the waterfall](docs/user-guide/assets/signal.jpg) |
-| **Everything in a table** | **Reception test and antenna lengths** |
+| **Everything in a table** | **Reception test, antenna lengths and feeding** |
 | ![Aircraft and ships in the table](docs/user-guide/assets/table.png) | ![The Tools page](docs/user-guide/assets/tools.png) |
 
 ## What you need
