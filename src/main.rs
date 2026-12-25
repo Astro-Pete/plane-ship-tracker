@@ -254,6 +254,7 @@ fn share(port: u16) -> Result<()> {
     let hub = switchable_hub()?;
     let access = Access::network();
     map::serve(hub.clone(), port, access.clone())?;
+    hub.start_feeds(&access);
     println!("On another device on your network, open:");
     for address in access::addresses(&access, port) {
         println!("  {address}");
@@ -269,6 +270,7 @@ fn serve_until_closed() -> Result<()> {
         .into_iter()
         .find_map(|port| map::serve(hub.clone(), port, Access::ThisComputer).ok())
         .context("ports 8080 to 8089 are all in use by other programs")?;
+    hub.start_feeds(&Access::ThisComputer);
     station::run(&hub, Arc::new(UsbDongles), station::TIMING, || !hub.presence.abandoned());
     note("Map page closed; stopping.");
     Ok(())

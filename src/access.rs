@@ -42,7 +42,7 @@ impl Access {
 }
 
 /// Whether the address is on a private network, so not the internet even if a router forwards it.
-fn is_nearby(ip: IpAddr) -> bool {
+pub fn is_nearby(ip: IpAddr) -> bool {
     let IpAddr::V4(ip) = ip else { return false };
     let [a, b, ..] = ip.octets();
     let vpn = a == 100 && (64..128).contains(&b); // Shared range, used by Tailscale.

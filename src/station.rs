@@ -243,6 +243,7 @@ fn listen(hub: &Hub, dongles: &dyn Dongles, mut session: Session, turns: [Durati
         // While taking turns, the kind not being received still ages and expires.
         source = if ships_next {
             let finished = session.receive(source, boats, turn, |u| {
+                hub.feeds.ships(&u.frames);
                 let mut tracker = hub.ships.lock().unwrap();
                 u.frames.iter().for_each(|f| drop(tracker.update(f)));
                 tracker.expire(u.now);
@@ -260,6 +261,7 @@ fn listen(hub: &Hub, dongles: &dyn Dongles, mut session: Session, turns: [Durati
             idle
         } else {
             let finished = session.receive(source, planes, turn, |u| {
+                hub.feeds.aircraft(&u.frames);
                 let mut tracker = hub.aircraft.lock().unwrap();
                 u.frames.iter().for_each(|f| drop(tracker.update(f)));
                 tracker.expire(u.now);

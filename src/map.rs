@@ -12,6 +12,7 @@ use tiny_http::{Header, Method, Request, Response, Server};
 use crate::access::Access;
 use crate::aircraft::cpr::LatLon;
 use crate::aircraft;
+use crate::feed::{BEAST_PORT, FeedChoice, Feeds};
 use crate::presence::Presence;
 use crate::gain::GainControl;
 use crate::settings::{self, Jobs, Mode, Settings};
@@ -45,6 +46,7 @@ pub struct Hub {
     pub ships_signal: Arc<Monitor>,
     /// For aircraft and for ships.
     pub gains: [Arc<GainControl>; 2],
+    pub feeds: Arc<Feeds>,
     pub settings: Settings,
     pub presence: Arc<Presence>,
 }
@@ -63,6 +65,7 @@ impl Hub {
             aircraft_signal: Arc::new(aircraft::monitor()),
             ships_signal: Arc::new(ships::monitor()),
             gains: settings.load_gains().map(|g| Arc::new(GainControl::new(g))),
+            feeds: Arc::new(Feeds::new(settings.load_feed())),
             settings,
             presence: Arc::default(),
         }
@@ -92,6 +95,17 @@ impl Hub {
     fn set_gain(&self, kind: usize, auto: bool, db: Option<f32>) -> Result<()> {
         self.gains[kind].choose(auto, db);
         self.settings.save_gains([self.gains[0].choice(), self.gains[1].choice()])
+    }
+
+    /// Lets other programs have the messages, if chosen, now or later.
+    pub fn start_feeds(&self, access: &Access) {
+        self.feeds.start(access.listen_on(), BEAST_PORT);
+    }
+
+    fn set_feed(&self, choice: FeedChoice) -> Result<()> {
+        self.settings.save_feed(&choice)?;
+        self.feeds.choose(choice);
+        Ok(())
     }
 
     fn set_receiver(&self, receiver: Option<LatLon>) {
@@ -195,6 +209,11 @@ fn change(hub: &Hub, url: &str, content_type: &str, body: &str) -> Reply {
                 _ => return (400, "text/plain", "Invalid gain".into()),
             }
         }
+        // For example {"aircraft": true, "ships": ["host:port"]}
+        ("/api/feed", Ok(v)) if hub.switchable => match FeedChoice::parse(&v) {
+            Some(choice) => hub.set_feed(choice),
+            None => return (400, "text/plain", "each address must look like data.example.com:1234, with up to 5 of them".into()),
+        },
         ("/api/swap", Ok(_)) if hub.two_dongles() => hub.swap_dongles(),
         _ => return (404, "text/plain", "Not found".into()),
     };
@@ -273,6 +292,7 @@ fn state(hub: &Hub) -> Value {
         "signal": { "aircraft": hub.aircraft_signal.summary(), "ships": hub.ships_signal.summary() },
         // The steps are empty until a dongle has been opened.
         "gain": { "aircraft": gain(&hub.gains[0]), "ships": gain(&hub.gains[1]) },
+        "feed": hub.switchable.then(|| hub.feeds.state()),
         "now": now,
         "problem": (!problem.is_empty()).then_some(problem),
         "receiver": receiver.map(|r| [r.lat, r.lon]),
@@ -416,6 +436,21 @@ mod tests {
         }
         h.switchable = false;
         assert_eq!(post(&h, r#"{"of":"ships","auto":true}"#), 404);
+    }
+
+    #[test]
+    fn feed_is_off_until_chosen_and_saved() {
+        let mut h = hub("feed");
+        assert_eq!(get(&h, "/api/state")["feed"]["aircraft"], false);
+        let post = |h: &Hub, body| change(h, "/api/feed", JSON, body).0;
+        assert_eq!(post(&h, r#"{"aircraft":true,"ships":["example.com:5000"]}"#), 200);
+        let v = get(&h, "/api/state");
+        assert_eq!((&v["feed"]["aircraft"], &v["feed"]["ships"][0]["to"]), (&json!(true), &json!("example.com:5000")));
+        assert_eq!(h.settings.load_feed(), h.feeds.choice());
+        assert_eq!(post(&h, r#"{"aircraft":true,"ships":["nonsense"]}"#), 400);
+        h.switchable = false;
+        assert_eq!(post(&h, r#"{"aircraft":false,"ships":[]}"#), 404);
+        assert!(get(&h, "/api/state")["feed"].is_null());
     }
 
     #[test]

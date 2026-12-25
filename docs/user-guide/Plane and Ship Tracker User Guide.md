@@ -202,6 +202,33 @@ Closing the map page does not stop it. To make it stop and no longer start by it
 
 On a Mac or Windows PC, the `share` command (section 13) does the same for as long as its window stays open. Close the normal map page first and wait 10 seconds, as only one copy can use the dongle. Windows may ask whether to allow it on your network: choose private networks only.
 
+### 5.6 Feeding FlightAware and Other Sites
+
+The tracker can pass on what it receives, so that you can contribute to tracking sites. It is off until you turn it on, under **Feed tracking sites** on the **Tools** page. It works on every system, but suits an always-on Raspberry Pi best, because the normal app stops when you close its page.
+
+**Aircraft.** Each site has its own free feeder program, which looks after your account and sends the data. Turn on **Let aircraft feeders connect**, then set the feeder to read from the tracker. Several can connect at once.
+
+For FlightAware, install PiAware by following FlightAware's own instructions, but not its dump1090 program, which would take the dongle. Then run:
+
+```
+sudo piaware-config receiver-type other
+sudo piaware-config receiver-host 127.0.0.1
+sudo piaware-config receiver-port 30005
+sudo piaware-config allow-mlat no
+sudo systemctl restart piaware
+```
+
+For Flightradar24, choose the receiver type **ModeS Beast (TCP)** in its feeder's setup, with the address `127.0.0.1:30005`, and answer no to MLAT. For other sites, look for a setting called Beast input, with the same address and port.
+
+**Ships.** Sites such as AISHub give you an address and port when you join. Enter them in **Send ships to**, for example `data.example.com:1234`, and choose **Save**. Separate several with commas. The tracker sends standard NMEA messages by UDP. Sites do not confirm that they arrive, so check your station's page on the site.
+
+**Worth knowing**
+
+- **Choose one band.** With one dongle on **Both**, each site sees gaps while the other band has its turn. Two dongles avoid this.
+- **Your location** is never sent by the tracker. The sites ask for it in your account with them, and some show it to others, so check their privacy settings.
+- **MLAT**, which finds aircraft that do not send a position, needs more exact timing than the tracker provides. Leave it off.
+- **On your home network**, an always-on or shared tracker also lets feeders on your other computers connect: use the tracker's address in place of `127.0.0.1`. Devices on the internet are refused.
+
 ## 6. Getting Started
 
 ### 6.1 Starting and Stopping

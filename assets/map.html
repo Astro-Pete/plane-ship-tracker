@@ -179,6 +179,8 @@
   .card p { margin: 0; color: var(--muted); }
   .card .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .card label { display: grid; gap: 4px; color: var(--muted); }
+  .card label.switch { display: flex; padding: 0; color: inherit; }
+  .card p.bad { color: var(--bad); }
   .card table { width: 100%; border-collapse: collapse; }
   .card th { color: var(--muted); font-weight: 600; text-align: left; }
   .card :is(th, td) { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line); }
@@ -305,6 +307,13 @@
       <div class="row"><button type="button" class="button main" id="test">Start</button><button type="button" class="button" id="clearTests" hidden>Clear results</button></div>
       <progress id="testProgress" max="60" value="0" hidden></progress>
       <div id="testResults"></div></section>
+    <section class="card" id="feed" hidden><h2>Feed tracking sites</h2>
+      <p>Passes on what you receive, so that you can contribute to sites such as FlightAware. The user guide explains how. Your location is never sent.</p>
+      <label class="switch">Let aircraft feeders connect<input type="checkbox" role="switch" id="feedAircraft"></label>
+      <p id="feedAircraftText" role="status"></p>
+      <label>Send ships to <input id="feedShips" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="data.example.com:1234"></label>
+      <div class="row"><button type="button" class="button" id="saveFeed">Save</button></div>
+      <p id="feedShipsText" role="status"></p></section>
   </div></div>
   <div id="device" class="cover" hidden><div class="cards" id="deviceCards"></div></div>
   <section id="settings" class="closed" aria-label="Settings">
@@ -1427,6 +1436,39 @@ function drawDevice(data) {
   $('deviceCards').text = text;
   $('deviceCards').replaceChildren(...cards);
 }
+// ---- Feeding other sites ----
+let feedShips = null;
+const listed = text => text.split(/[\s,]+/).filter(Boolean);
+function drawFeed(feed) {
+  $('feed').hidden = !feed;
+  if (!feed) return;
+  const destinations = feed.ships.map(d => d.to).join(', ');
+  $('feedAircraft').checked = feed.aircraft;
+  // Leave anything being typed alone.
+  if (destinations !== feedShips) $('feedShips').value = feedShips = destinations;
+  const say = (id, text, bad) => { if ($(id).textContent !== text) $(id).textContent = text; $(id).className = bad ? 'bad' : ''; };
+  say('feedAircraftText', !feed.aircraft ? 'Off.' : feed.aircraft_problem ? feed.aircraft_problem[0].toUpperCase() + feed.aircraft_problem.slice(1) + '.'
+    : !feed.port ? 'Starting…' : !feed.feeders ? `Waiting for a feeder on port ${feed.port} (Beast format).`
+      : `${feed.feeders} ${feed.feeders === 1 ? 'connection' : 'connections'} on port ${feed.port}. ${number(feed.aircraft_sent)} messages sent.`, feed.aircraft && feed.aircraft_problem);
+  const bad = feed.ships.filter(d => d.problem);
+  say('feedShipsText', !feed.ships.length ? 'Off. Enter the address and port the site gives you. Separate several with commas.'
+    : bad.length ? bad.map(d => `${d.to}: ${d.problem}`).join('. ') + '.' : `${number(feed.ships_sent)} sentences sent. Sites do not confirm that they arrive.`, bad.length);
+}
+async function saveFeed(aircraft, ships) {
+  try {
+    await send('/api/feed', { aircraft, ships });
+    complain('');
+    return true;
+  } catch (error) {
+    complain('Could not save: ' + error.message);
+  }
+}
+$('feedAircraft').onchange = async e => {
+  if (!await saveFeed(e.target.checked, listed(feedShips || ''))) e.target.checked = !e.target.checked;
+};
+$('saveFeed').onclick = () => saveFeed($('feedAircraft').checked, listed($('feedShips').value));
+$('feedShips').onkeydown = e => { if (e.key === 'Enter') $('saveFeed').click(); };
+
 async function swapDongles() {
   try {
     await send('/api/swap', null);
@@ -1503,6 +1545,7 @@ async function update() {
     turn = data.turn;
     drawMeter(data.signal);
     drawDevice(data);
+    drawFeed(data.feed);
     for (const kind in bands) bands[kind].drawGain(data.gain[kind]);
     runTest(data, countMessages(data));
     latest = data.items;

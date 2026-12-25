@@ -8,6 +8,7 @@ use anyhow::{Context, Result};
 use serde_json::{Value, json};
 
 use crate::aircraft::cpr::LatLon;
+use crate::feed::FeedChoice;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
@@ -151,6 +152,23 @@ impl Settings {
         let text = json!({ "aircraft": entry(aircraft), "ships": entry(ships) }).to_string();
         fs::create_dir_all(path.parent().unwrap_or(&path))
             .and_then(|_| fs::write(&path, text))
+            .with_context(|| format!("could not update {}", path.display()))
+    }
+
+    fn feed_path(&self) -> PathBuf {
+        self.0.with_file_name("feed.json")
+    }
+
+    /// Nothing is passed on unless it was chosen and saved.
+    pub fn load_feed(&self) -> FeedChoice {
+        let text = fs::read_to_string(self.feed_path()).unwrap_or_default();
+        serde_json::from_str(&text).ok().as_ref().and_then(FeedChoice::parse).unwrap_or_default()
+    }
+
+    pub fn save_feed(&self, choice: &FeedChoice) -> Result<()> {
+        let path = self.feed_path();
+        fs::create_dir_all(path.parent().unwrap_or(&path))
+            .and_then(|_| fs::write(&path, choice.to_json().to_string()))
             .with_context(|| format!("could not update {}", path.display()))
     }
 
