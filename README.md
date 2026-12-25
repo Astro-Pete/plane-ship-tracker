@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/Astro-Pete/plane-ship-tracker/releases/latest"><b>Download</b></a> ·
-  <a href="docs/user-guide/Plane%20and%20Ship%20Tracker%20V0.1%20User%20Guide.pdf"><b>User Guide (PDF)</b></a> ·
+  <a href="docs/user-guide/Plane%20and%20Ship%20Tracker%20V0.2%20User%20Guide.pdf"><b>User Guide (PDF)</b></a> ·
   <a href="docs/Antenna%20lengths.txt"><b>Antenna lengths</b></a>
 </p>
 
@@ -31,6 +31,8 @@ on your computer and shows them in your web browser. The decoders are its own, w
 - **Signal display** with a spectrum, waterfall and automatic gain, to get the best from your antenna.
 - **Reception test and antenna calculator**, to compare antennas and places.
 - **Always on:** leave a Raspberry Pi by the antenna and open the map on any phone or computer at home.
+- **Feeds tracking sites:** pass aircraft on to FlightAware and others through their own feeders, and ships to sites
+  such as AISHub. Off unless you turn it on.
 - **Light and dark themes.**
 
 | Ships in harbour | Spectrum and waterfall |
@@ -57,7 +59,7 @@ From the [latest release](https://github.com/Astro-Pete/plane-ship-tracker/relea
 | Linux, 64-bit Intel or AMD | `plane-ship-tracker-linux-x86_64.tar.gz` | Run `./setup-linux.sh`, then replug the dongle |
 | Raspberry Pi 4 or 5, 64-bit system | `plane-ship-tracker-raspberry-pi.tar.gz` | Run `./setup-linux.sh`, then replug the dongle |
 
-The [User Guide](docs/user-guide/Plane%20and%20Ship%20Tracker%20V0.1%20User%20Guide.pdf) takes you through each one. The programs are not signed, so a Mac or Windows
+The [User Guide](docs/user-guide/Plane%20and%20Ship%20Tracker%20V0.2%20User%20Guide.pdf) takes you through each one. The programs are not signed, so a Mac or Windows
 asks you to confirm the first time. With Zadig, take care to choose the dongle: it replaces the driver of whatever is
 selected.
 
@@ -72,10 +74,13 @@ Then open the app. The map opens in your browser, and the app stops by itself 10
 It starts now and at every boot, and prints the addresses to open on your other devices. Anyone on your home network can
 then see the map, including your saved location. Devices on the internet are refused. `--not-always-on` undoes it.
 
+Section 5.6 of the User Guide goes through a whole Pi station step by step, including feeding FlightAware with PiAware.
+
 ## Privacy
 
 Your location stays on your computer. The background map comes from OpenStreetMap, whose servers can see which area you
 are viewing, and aircraft callsigns and addresses are sent to adsbdb to look them up. Ships are never looked up.
+If you turn on feeding, the messages you receive are passed on, but not your location.
 
 ## Building it, and helping
 

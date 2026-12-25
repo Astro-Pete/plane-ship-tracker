@@ -92,6 +92,7 @@ app keeps running and reconnects when it returns.
 - `src/aircraft/tracker.rs`: one record per aircraft
 - `src/ships/`: the same steps for ships (samples, messages, one record per ship)
 - `src/ui.rs`: live table
+- `src/feed.rs`: passes messages on to feeders (Beast over TCP) and ship sites (NMEA over UDP)
 - `src/gain.rs`: gain sliders and automatic gain
 - `src/access.rs`: who may open the map
 - `src/log.rs`: timed messages for the log

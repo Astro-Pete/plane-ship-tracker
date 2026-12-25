@@ -31,7 +31,7 @@ from reportlab.lib.enums import TA_LEFT, TA_CENTER, TA_RIGHT
 BASE = Path(__file__).resolve().parents[1]
 MD_PATH = BASE / "Plane and Ship Tracker User Guide.md"
 ASSETS = BASE / "assets"
-VERSION = "0.1"
+VERSION = "0.2"
 OUT_PDF = BASE / f"Plane and Ship Tracker V{VERSION} User Guide.pdf"
 OUT_PDF.parent.mkdir(parents=True, exist_ok=True)
 

@@ -2,8 +2,9 @@
 File: Plane and Ship Tracker User Guide.md
 Description: User guide for Plane and Ship Tracker (source of the PDF; tools/generate_user_guide_pdf.py builds it)
 Created: 2026-12-23 22:05 (UTC)
-Last modified: 2026-12-24 16:49 (UTC)
+Last modified: 2026-12-25 12:26 (UTC)
 Change log:
+  2026-12-25 12:26 - Version 0.2: Pi station step by step (5.6), feeding other sites (5.7)
   2026-12-24 16:49 - Public release: downloads, Mac section, tips (12.6), log location, licence
   2026-12-23 23:15 - Always-on network mode (section 5.5; also 5.4, 13, 14.2 and 14.3)
   2026-12-23 22:45 - Raspberry Pi (sections 1, 2.3, 5.1, 5.4)
@@ -13,7 +14,7 @@ Change log:
 
 # Plane and Ship Tracker — User Guide
 
-Version: 0.1
+Version: 0.2
 
 ---
 
@@ -169,7 +170,7 @@ cd plane-ship-tracker-raspberry-pi
 
 3. Unplug the dongle and plug it back in, then start **Plane and Ship Tracker** from the menu.
 
-The map opens in the Pi's own browser. To use the Pi without a screen and see the map on your other devices, set it to run all the time (section 5.5).
+The map opens in the Pi's own browser. To use the Pi without a screen and see the map on your other devices, set it to run all the time (section 5.5). Section 5.6 goes through a whole station, step by step.
 
 Use the official power supply: a dongle can drop out if the Pi is short of power.
 
@@ -202,13 +203,43 @@ Closing the map page does not stop it. To make it stop and no longer start by it
 
 On a Mac or Windows PC, the `share` command (section 13) does the same for as long as its window stays open. Close the normal map page first and wait 10 seconds, as only one copy can use the dongle. Windows may ask whether to allow it on your network: choose private networks only.
 
-### 5.6 Feeding FlightAware and Other Sites
+### 5.6 A Raspberry Pi Station, Step by Step
 
-The tracker can pass on what it receives, so that you can contribute to tracking sites. It is off until you turn it on, under **Feed tracking sites** on the **Tools** page. It works on every system, but suits an always-on Raspberry Pi best, because the normal app stops when you close its page.
+This sets up a Pi by the antenna that runs all the time, shows the map on your other devices and feeds FlightAware. It uses your present Raspberry Pi OS, so there is no need to wipe the Pi. If you do not want to feed FlightAware, stop after step 4.
 
-**Aircraft.** Each site has its own free feeder program, which looks after your account and sends the data. Turn on **Let aircraft feeders connect**, then set the feeder to read from the tracker. Several can connect at once.
+**1. Unpack the tracker.** Download **plane-ship-tracker-raspberry-pi.tar.gz** as in section 5.4. In the folder where you want to keep it:
 
-For FlightAware, install PiAware by following FlightAware's own instructions, but not its dump1090 program, which would take the dongle. Then run:
+```
+tar xzf plane-ship-tracker-raspberry-pi.tar.gz
+cd plane-ship-tracker-raspberry-pi
+```
+
+**2. Set it to run all the time.** Then unplug the dongle and plug it back in:
+
+```
+./setup-linux.sh --always-on
+```
+
+**3. Open the map** on another device, at one of the addresses it prints.
+
+**4. Set it up in the page.** Under **Tools**, choose **Set my location** and click where the antenna is. At the top, choose **Aircraft**, so that the feed has no gaps. Set the antenna for aircraft (section 2.2).
+
+**5. Let feeders connect.** Under **Tools**, find **Feed tracking sites** and turn on **Let aircraft feeders connect**.
+
+![The Feed tracking sites card, with one feeder connected.](assets/feed.png)
+
+**6. Install PiAware**, FlightAware's feeder. The file name may be newer on [FlightAware's install page](https://www.flightaware.com/adsb/piaware/install):
+
+```
+wget https://www.flightaware.com/adsb/piaware/files/packages/pool/piaware/f/flightaware-apt-repository/flightaware-apt-repository_1.3_all.deb
+sudo dpkg -i flightaware-apt-repository_1.3_all.deb
+sudo apt update
+sudo apt install piaware
+```
+
+Stop there. **Do not install dump1090-fa**, which FlightAware's page goes on to: it would take the dongle.
+
+**7. Point PiAware at the tracker:**
 
 ```
 sudo piaware-config receiver-type other
@@ -218,9 +249,42 @@ sudo piaware-config allow-mlat no
 sudo systemctl restart piaware
 ```
 
-For Flightradar24, choose the receiver type **ModeS Beast (TCP)** in its feeder's setup, with the address `127.0.0.1:30005`, and answer no to MLAT. For other sites, look for a setting called Beast input, with the same address and port.
+**8. Check it.** After a minute or two, the card should show a connection and a rising number of messages. Then run:
+
+```
+piaware-status
+```
+
+It should say that PiAware is connected to FlightAware, and that the program on port 30005 is producing data. It is normal for **faup978** and the **mlat client** not to be running.
+
+**9. Claim your station.** Sign in to FlightAware on the same home network and open [the claim page](https://www.flightaware.com/adsb/piaware/claim). It can stay empty even when everything works, for example with a VPN or Safari's Private Relay. If so, copy the feeder ID that `piaware-status` prints, and open this address with the ID on the end:
+
+```
+https://flightaware.com/adsb/piaware/claim/YOUR-FEEDER-ID
+```
+
+Keep that ID to yourself, as others could use it to claim your station or feed as you.
+
+**10. Finish on FlightAware.** In **My ADS-B**, set the antenna's position and height, and choose how much of it others can see.
+
+Everything starts again by itself after a restart or a power cut. **To use the dongle for something else**, pause the tracker, and start it again afterwards:
+
+```
+sudo systemctl stop plane-ship-tracker
+sudo systemctl start plane-ship-tracker
+```
+
+*Tested on a Raspberry Pi 4 with PiAware 11.1.*
+
+### 5.7 Feeding Other Sites
+
+Feeding works on every system, but the normal app stops when you close its page, so always-on mode suits it best. It is off until you turn it on.
+
+**Aircraft.** Several feeder programs can connect at once. For Flightradar24, choose the receiver type **ModeS Beast (TCP)** in its feeder's setup, with the address `127.0.0.1:30005`, and answer no to MLAT. For other sites, look for a setting called Beast input, with the same address and port.
 
 **Ships.** Sites such as AISHub give you an address and port when you join. Enter them in **Send ships to**, for example `data.example.com:1234`, and choose **Save**. Separate several with commas. The tracker sends standard NMEA messages by UDP. Sites do not confirm that they arrive, so check your station's page on the site.
+
+*Only FlightAware has been tried with a real station so far. Ship messages have been checked with an independent decoder, but not yet with a site.*
 
 **Worth knowing**
 
@@ -447,6 +511,7 @@ If it still overloads at low gain, move the antenna away from the transmitter th
 
 - **Reception test** listens for a minute, then lists the messages, how many aircraft or ships were heard, and the furthest. Name each test to compare antennas or places. Traffic varies, so repeat it a few times.
 - **Antenna length** works out the best length and metal plate size for any frequency.
+- **Feed tracking sites** passes what you receive on to sites such as FlightAware (sections 5.6 and 5.7).
 
 ### 12.6 Tips and Tricks
 
@@ -507,7 +572,7 @@ In the aircraft table, press **s** to change the sort order and **q** to quit.
 | Windows | `%APPDATA%\plane-ship-tracker` | In the app's own folder |
 | Linux | `~/.config/plane-ship-tracker` | In the app's own folder. In always-on mode: `journalctl -u plane-ship-tracker` |
 
-The settings are your location, what you last viewed, the gain, and which dongle does what. Delete the folder to start afresh.
+The settings are your location, what you last viewed, the gain, which dongle does what, and any feeds. Delete the folder to start afresh.
 
 The log is called **Plane and Ship Tracker.log**. Each start begins a new one and keeps the one before as **Plane and Ship Tracker (previous).log**. If the app's folder cannot be written to, the log goes in `%LOCALAPPDATA%\plane-ship-tracker` on Windows or `~/.local/share/plane-ship-tracker` on Linux.
 
@@ -518,6 +583,7 @@ The log is called **Plane and Ship Tracker.log**. Each start begins a new one an
 - **OpenStreetMap** supplies the background map, so its servers can see which area you are looking at.
 - **adsbdb.com** is sent the callsigns and addresses of the aircraft you receive, to look them up.
 - **Ships** are never looked up.
+- **Feeding is off** unless you turn it on. It passes on the messages you receive, but not your location (section 5.7).
 
 ### 14.3 Troubleshooting
 
@@ -533,6 +599,9 @@ The log is called **Plane and Ship Tracker.log**. Each start begins a new one an
 | Ships show only as numbers | Wait six minutes for their names |
 | The map is blank or grey | Check the internet connection, then reload the page |
 | Another device cannot open the map | Check that it is on the same network, not a guest one, and use the address with numbers. On the Pi, `systemctl status plane-ship-tracker` shows whether it is running |
+| There is no "Feed tracking sites" on the Tools page | An older version is running. Stop it, unpack the new one and run its setup again. `pgrep -af plane-ship-tracker` shows which folder it runs from |
+| "Port 30005 is not available" | Another program, often dump1090, is using it. Stop or remove that program |
+| No feeder connects | Check that the switch is on, then run `piaware-status`. PiAware looks again only once a minute |
 | "Lost contact with the tracker" | The app has stopped. Open it again |
 | The app does not start on Windows | Read the message in the window before pressing Enter, and send the log (section 14.1) with your question |
 
@@ -556,7 +625,13 @@ It is not affiliated with any of these projects, or with the makers of the dongl
 
 ## 16. Change History
 
-### 16.1 Version 0.1
+### 16.1 Version 0.2
+
+- Feeds FlightAware and other aircraft sites, through their own feeder programs.
+- Sends ships to sites such as AISHub.
+- Step-by-step guide to a Raspberry Pi station (section 5.6).
+
+### 16.2 Version 0.1
 
 - First version: aircraft and ships on a live map, with tracks, details, filters and a table.
 - One dongle, taking turns if you want both, or two at once.
