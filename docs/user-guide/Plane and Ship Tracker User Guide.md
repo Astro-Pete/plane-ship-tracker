@@ -2,8 +2,9 @@
 File: Plane and Ship Tracker User Guide.md
 Description: User guide for Plane and Ship Tracker (source of the PDF; tools/generate_user_guide_pdf.py builds it)
 Created: 2026-12-23 22:05 (UTC)
-Last modified: 2026-12-25 12:26 (UTC)
+Last modified: 2026-12-26 11:06 (UTC)
 Change log:
+  2026-12-26 11:06 - Version 0.3: two route databases (8.1), FlightAware lookups (8.3), your own source (8.4)
   2026-12-25 12:26 - Version 0.2: Pi station step by step (5.6), feeding other sites (5.7)
   2026-12-24 16:49 - Public release: downloads, Mac section, tips (12.6), log location, licence
   2026-12-23 23:15 - Always-on network mode (section 5.5; also 5.4, 13, 14.2 and 14.3)
@@ -14,7 +15,7 @@ Change log:
 
 # Plane and Ship Tracker — User Guide
 
-Version: 0.2
+Version: 0.3
 
 ---
 
@@ -403,7 +404,7 @@ The databases above give the usual route for a callsign. FlightAware knows the f
 
 This needs your own AeroAPI key. FlightAware charges $0.005 a lookup, but at the time of writing gives $5 of use a month free, or $10 if you feed it (section 5.6). Check its [current prices](https://www.flightaware.com/commercial/aeroapi/) first, as it may ask for a payment card and charges for use beyond that.
 
-1. Sign in to FlightAware, open its AeroAPI page, choose the **Personal** plan and create a key.
+1. Sign in to FlightAware, with the account that owns your feeder if you have one. On its [AeroAPI page](https://www.flightaware.com/commercial/aeroapi/), sign up for the **Personal** plan. Your key is then in the [AeroAPI portal](https://www.flightaware.com/aeroapi/portal). It may be shown only once, so copy it straight away.
 2. In the app, open **Tools** and find **FlightAware flights**.
 3. Paste the key, set the most lookups you want in a month, and click **Save**. 1,000 lookups cost about $5, and 2,000 about $10.
 
@@ -543,6 +544,8 @@ If it still overloads at low gain, move the antenna away from the transmitter th
 
 - **Reception test** listens for a minute, then lists the messages, how many aircraft or ships were heard, and the furthest. Name each test to compare antennas or places. Traffic varies, so repeat it a few times.
 - **Antenna length** works out the best length and metal plate size for any frequency.
+- **Flight routes** chooses where origins and destinations come from (sections 8.1 and 8.4).
+- **FlightAware flights** looks up the aircraft you click (section 8.3).
 - **Feed tracking sites** passes what you receive on to sites such as FlightAware (sections 5.6 and 5.7).
 
 ### 12.6 Tips and Tricks
@@ -659,13 +662,20 @@ It is not affiliated with any of these projects, or with the makers of the dongl
 
 ## 16. Change History
 
-### 16.1 Version 0.2
+### 16.1 Version 0.3
+
+- Routes come from two free databases, and the app shows the one that best fits how the aircraft is flying (section 8.1).
+- Flights with several legs show the leg being flown.
+- The real flight for any aircraft you click, with your own FlightAware key and a monthly limit (section 8.3).
+- You can add your own source of routes (section 8.4).
+
+### 16.2 Version 0.2
 
 - Feeds FlightAware and other aircraft sites, through their own feeder programs.
 - Sends ships to sites such as AISHub.
 - Step-by-step guide to a Raspberry Pi station (section 5.6).
 
-### 16.2 Version 0.1
+### 16.3 Version 0.1
 
 - First version: aircraft and ships on a live map, with tracks, details, filters and a table.
 - One dongle, taking turns if you want both, or two at once.

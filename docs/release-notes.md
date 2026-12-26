@@ -1,11 +1,14 @@
 Live aircraft (ADS-B) and ships (AIS) on a map, from a cheap RTL-SDR dongle.
 
-**New in 0.2: feed tracking sites**
-- Pass aircraft on to FlightAware and others, through their own feeder programs such as PiAware.
-- Send ships to sites such as AISHub.
-- The User Guide has a new step-by-step section on setting up a Raspberry Pi station.
+**New in 0.3: better flight routes**
+- Origins and destinations now come from two free databases. The app shows the one that best fits where the aircraft is, its direction and whether it is climbing or descending, and says so when it is not certain.
+- Flights with several legs show the leg being flown.
+- Click an aircraft to look up the flight it is really making, with your own FlightAware AeroAPI key. You set a monthly limit, so that it can stay within FlightAware's free allowance.
+- You can add another source of routes yourself.
 
-Feeding is off until you turn it on, under **Tools**. To update, replace the old version with the new one; your settings are kept.
+These are all under **Tools**. The FlightAware lookup is off until you add a key.
+
+To update, replace the old version with the new one; your settings are kept.
 On Linux or a Raspberry Pi, run `./setup-linux.sh` again, with `--always-on` if you used it before.
 
 | Your computer | Download |

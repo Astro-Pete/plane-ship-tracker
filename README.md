@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/Astro-Pete/plane-ship-tracker/releases/latest"><b>Download</b></a> ·
-  <a href="docs/user-guide/Plane%20and%20Ship%20Tracker%20V0.2%20User%20Guide.pdf"><b>User Guide (PDF)</b></a> ·
+  <a href="docs/user-guide/Plane%20and%20Ship%20Tracker%20V0.3%20User%20Guide.pdf"><b>User Guide (PDF)</b></a> ·
   <a href="docs/Antenna%20lengths.txt"><b>Antenna lengths</b></a>
 </p>
 
@@ -62,7 +62,7 @@ From the [latest release](https://github.com/Astro-Pete/plane-ship-tracker/relea
 | Linux, 64-bit Intel or AMD | `plane-ship-tracker-linux-x86_64.tar.gz` | Run `./setup-linux.sh`, then replug the dongle |
 | Raspberry Pi 4 or 5, 64-bit system | `plane-ship-tracker-raspberry-pi.tar.gz` | Run `./setup-linux.sh`, then replug the dongle |
 
-The [User Guide](docs/user-guide/Plane%20and%20Ship%20Tracker%20V0.2%20User%20Guide.pdf) takes you through each one. The programs are not signed, so a Mac or Windows
+The [User Guide](docs/user-guide/Plane%20and%20Ship%20Tracker%20V0.3%20User%20Guide.pdf) takes you through each one. The programs are not signed, so a Mac or Windows
 asks you to confirm the first time. With Zadig, take care to choose the dongle: it replaces the driver of whatever is
 selected.
 
