@@ -173,9 +173,25 @@
   body[data-view=table] #list { display: none; }
   body[data-view=table] #details { max-height: none; flex: 0 1 auto; margin-top: 8px; }
 
-  .cards { display: grid; grid-template: auto 1fr / repeat(auto-fit, minmax(min(100%, 340px), 1fr)); align-items: start; gap: 12px; max-width: 1180px; margin: 0 auto; padding: 14px 14px 2px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); align-items: start; gap: 12px; max-width: 1180px; margin: 0 auto; padding: 14px 14px 2px; }
   .card { display: grid; gap: 11px; min-width: 0; padding: 15px; border: 1px solid var(--line); border-radius: var(--round); background: var(--panel); box-shadow: var(--shadow); }
-  .card.tall { grid-row: span 2; }
+  /* Tools: columns that each pack their own cards, so that a tall card leaves no gap beside it. */
+  #tools { container-type: inline-size; }
+  #tools .cards { grid-template-columns: 1fr; align-items: stretch; padding-bottom: 14px; }
+  .column { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .column .card { align-content: start; }
+  /* The last ones reach down to the same line, unless one card is opened out. */
+  #tools:not(:has(details[open])) .column > .card:last-child { flex: 1; }
+  @container (min-width: 700px) {
+    #tools .cards { grid-template-columns: 1fr 1fr; }
+    .column:last-child { grid-column: 1 / -1; flex-direction: row; }
+    .column:last-child > .card { flex: 1; }
+  }
+  @container (min-width: 1020px) {
+    #tools .cards { grid-template-columns: repeat(3, 1fr); }
+    .column:last-child { grid-column: auto; flex-direction: column; }
+    .column:last-child > .card:first-child { flex: none; }
+  }
   .card p { margin: 0; color: var(--muted); }
   .card .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .card label { display: grid; gap: 4px; color: var(--muted); }
@@ -292,10 +308,19 @@
       <label>Colour range <input type="range" id="range" min="10" max="60" step="5"><output id="rangeText"></output></label></div>
   </div>
   <div id="tools" class="cover" hidden><div class="cards">
+    <div class="column">
     <section class="card"><h2>My location</h2>
       <p id="locationText"></p>
       <div class="row"><button type="button" class="button main" id="place">Set my location</button><button type="button" class="button" id="forget" hidden>Remove</button></div></section>
-    <section class="card tall"><h2>Antenna length</h2>
+    <section class="card" id="aero" hidden><h2>FlightAware flights</h2>
+      <p>Click an aircraft to look up the flight it is really making. This needs your own AeroAPI key. FlightAware gives $5 of use a month free, or $10 if you feed it, and charges for any more.</p>
+      <label>AeroAPI key <input id="aeroKey" type="password" autocomplete="new-password" maxlength="200"></label>
+      <label>Most lookups a month, at $0.005 each <input id="aeroLimit" type="number" min="1" max="2000" step="1" value="1000"></label>
+      <div class="row"><button type="button" class="button main" id="saveAero">Save</button><button type="button" class="button" id="removeAero" hidden>Remove</button></div>
+      <p id="aeroText" role="status"></p></section>
+    </div>
+    <div class="column">
+    <section class="card"><h2>Antenna length</h2>
       <label>Frequency in MHz <input id="antennaMhz" type="number" min="10" max="6000" step="any" value="1090"></label>
       <div><span class="big" id="antennaLength"></span> <span id="antennaDipole"></span></div>
       <p id="antennaPlate"></p>
@@ -304,12 +329,6 @@
         <tr><td>Ships</td><td>44 cm</td><td>90 cm across</td></tr>
         <tr><td>Both, one antenna</td><td>47 cm</td><td>90 cm across</td></tr></tbody></table>
       <p>Keep it upright. A single whip needs a metal plate under it; a dipole does not.</p></section>
-    <section class="card"><h2>Reception test</h2>
-      <p>Listens for a minute, so that you can compare antennas or places. Traffic varies, so repeat it a few times.</p>
-      <label>Name for this test <input id="testName" maxlength="40" placeholder="Telescopic at 47 cm, loft"></label>
-      <div class="row"><button type="button" class="button main" id="test">Start</button><button type="button" class="button" id="clearTests" hidden>Clear results</button></div>
-      <progress id="testProgress" max="60" value="0" hidden></progress>
-      <div id="testResults"></div></section>
     <section class="card"><h2>Flight routes</h2>
       <p>Aircraft do not send their origin or destination, so these are looked up by callsign in free databases.</p>
       <div class="segments" id="routeSource" role="group" aria-label="Where routes come from"><button type="button" value="auto">Automatic</button><button type="button" value="vrs">VRS</button><button type="button" value="adsbdb">adsbdb</button><button type="button" value="custom" id="customChoice" hidden></button></div>
@@ -322,12 +341,14 @@
         <label>Header for the key, unless {key} is in the address <input id="ownHeader" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="X-API-Key"></label>
         <div class="row"><button type="button" class="button" id="saveOwn">Save and test</button><button type="button" class="button" id="removeOwn" hidden>Remove</button></div>
         <p id="ownText" role="status"></p></details></section>
-    <section class="card" id="aero" hidden><h2>FlightAware flights</h2>
-      <p>Click an aircraft to look up the flight it is really making. This needs your own AeroAPI key. FlightAware gives $5 of use a month free, or $10 if you feed it, and charges for any more.</p>
-      <label>AeroAPI key <input id="aeroKey" type="password" autocomplete="new-password" maxlength="200"></label>
-      <label>Most lookups a month, at $0.005 each <input id="aeroLimit" type="number" min="1" max="2000" step="1" value="1000"></label>
-      <div class="row"><button type="button" class="button main" id="saveAero">Save</button><button type="button" class="button" id="removeAero" hidden>Remove</button></div>
-      <p id="aeroText" role="status"></p></section>
+    </div>
+    <div class="column">
+    <section class="card"><h2>Reception test</h2>
+      <p>Listens for a minute, so that you can compare antennas or places. Traffic varies, so repeat it a few times.</p>
+      <label>Name for this test <input id="testName" maxlength="40" placeholder="Telescopic at 47 cm, loft"></label>
+      <div class="row"><button type="button" class="button main" id="test">Start</button><button type="button" class="button" id="clearTests" hidden>Clear results</button></div>
+      <progress id="testProgress" max="60" value="0" hidden></progress>
+      <div id="testResults"></div></section>
     <section class="card" id="feed" hidden><h2>Feed tracking sites</h2>
       <p>Passes on what you receive, so that you can contribute to sites such as FlightAware. The user guide explains how. Your location is never sent.</p>
       <label class="switch">Let aircraft feeders connect<input type="checkbox" role="switch" id="feedAircraft"></label>
@@ -335,6 +356,7 @@
       <label>Send ships to <input id="feedShips" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="data.example.com:1234"></label>
       <div class="row"><button type="button" class="button" id="saveFeed">Save</button></div>
       <p id="feedShipsText" role="status"></p></section>
+    </div>
   </div></div>
   <div id="device" class="cover" hidden><div class="cards" id="deviceCards"></div></div>
   <section id="settings" class="closed" aria-label="Settings">
