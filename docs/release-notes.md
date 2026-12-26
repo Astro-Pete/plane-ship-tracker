@@ -5,6 +5,7 @@ Live aircraft (ADS-B) and ships (AIS) on a map, from a cheap RTL-SDR dongle.
 - Flights with several legs show the leg being flown.
 - Click an aircraft to look up the flight it is really making, with your own FlightAware AeroAPI key. You set a monthly limit, so that it can stay within FlightAware's free allowance.
 - You can add another source of routes yourself.
+- The Tools page has a tidier layout.
 
 These are all under **Tools**. The FlightAware lookup is off until you add a key.
 

@@ -668,6 +668,7 @@ It is not affiliated with any of these projects, or with the makers of the dongl
 - Flights with several legs show the leg being flown.
 - The real flight for any aircraft you click, with your own FlightAware key and a monthly limit (section 8.3).
 - You can add your own source of routes (section 8.4).
+- A tidier **Tools** page.
 
 ### 16.2 Version 0.2
 
