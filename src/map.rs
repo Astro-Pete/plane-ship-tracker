@@ -15,6 +15,7 @@ use crate::aircraft;
 use crate::feed::{BEAST_PORT, FeedChoice, Feeds};
 use crate::presence::Presence;
 use crate::gain::GainControl;
+use crate::lookup::{Lookups, is_callsign};
 use crate::settings::{self, Jobs, Mode, Settings};
 use crate::ships;
 use crate::spectrum::Monitor;
@@ -47,6 +48,7 @@ pub struct Hub {
     /// For aircraft and for ships.
     pub gains: [Arc<GainControl>; 2],
     pub feeds: Arc<Feeds>,
+    pub lookups: Lookups,
     pub settings: Settings,
     pub presence: Arc<Presence>,
 }
@@ -66,6 +68,7 @@ impl Hub {
             ships_signal: Arc::new(ships::monitor()),
             gains: settings.load_gains().map(|g| Arc::new(GainControl::new(g))),
             feeds: Arc::new(Feeds::new(settings.load_feed())),
+            lookups: Lookups::new(settings.clone()),
             settings,
             presence: Arc::default(),
         }
@@ -189,6 +192,10 @@ fn change(hub: &Hub, url: &str, content_type: &str, body: &str) -> Reply {
         return (415, "text/plain", "Expected JSON".into());
     }
     let value = serde_json::from_str::<Value>(body);
+    // These ask other services, so only about aircraft that are being received.
+    if let (true, "/api/flight" | "/api/route", Ok(v)) = (hub.switchable, url, &value) {
+        return look_up(hub, url, v).map_or((400, "text/plain", "Not an aircraft being received".into()), |v| (200, JSON, v.to_string()));
+    }
     let saved = match (url, value) {
         // The location as {"lat", "lon"}, or null to forget it.
         ("/api/receiver", Ok(v)) if v.is_null() || settings::parse(&v).is_some() => {
@@ -214,6 +221,11 @@ fn change(hub: &Hub, url: &str, content_type: &str, body: &str) -> Reply {
             Some(choice) => hub.set_feed(choice),
             None => return (400, "text/plain", "each address must look like data.example.com:1234, with up to 5 of them".into()),
         },
+        // For example {"flightaware": {"key": "..", "limit": 1000}} or {"custom": null}
+        ("/api/lookups", Ok(v)) if hub.switchable => match hub.lookups.choose(&v) {
+            Ok(()) => Ok(()),
+            Err(e) => return (400, "text/plain", format!("{e:#}")),
+        },
         ("/api/swap", Ok(_)) if hub.two_dongles() => hub.swap_dongles(),
         _ => return (404, "text/plain", "Not found".into()),
     };
@@ -221,6 +233,20 @@ fn change(hub: &Hub, url: &str, content_type: &str, body: &str) -> Reply {
         Ok(()) => (200, JSON, "true".into()),
         Err(e) => (500, "text/plain", format!("{e:#}")),
     }
+}
+
+/// {"id", "registration"} for a flight, or {"callsign"} for the usual route from the user's own source.
+fn look_up(hub: &Hub, url: &str, v: &Value) -> Option<Value> {
+    let heard: Vec<(String, String)> = {
+        let t = hub.aircraft.lock().unwrap();
+        t.confirmed().filter_map(|a| Some((format!("{:06X}", a.icao), a.callsign.clone()?))).collect()
+    };
+    if url == "/api/route" {
+        let (_, callsign) = heard.iter().find(|(_, callsign)| v["callsign"] == **callsign && is_callsign(callsign))?;
+        return Some(hub.lookups.route(callsign));
+    }
+    let (id, callsign) = heard.iter().find(|(id, callsign)| v["id"] == **id && is_callsign(callsign))?;
+    Some(hub.lookups.flight(id, callsign, v["registration"].as_str()))
 }
 
 fn respond(hub: &Hub, url: &str) -> Reply {
@@ -293,6 +319,7 @@ fn state(hub: &Hub) -> Value {
         // The steps are empty until a dongle has been opened.
         "gain": { "aircraft": gain(&hub.gains[0]), "ships": gain(&hub.gains[1]) },
         "feed": hub.switchable.then(|| hub.feeds.state()),
+        "lookups": hub.switchable.then(|| hub.lookups.state()),
         "now": now,
         "problem": (!problem.is_empty()).then_some(problem),
         "receiver": receiver.map(|r| [r.lat, r.lon]),
@@ -436,6 +463,27 @@ mod tests {
         }
         h.switchable = false;
         assert_eq!(post(&h, r#"{"of":"ships","auto":true}"#), 404);
+    }
+
+    #[test]
+    fn only_received_aircraft_can_be_looked_up() {
+        let mut h = hub("lookups");
+        assert_eq!(get(&h, "/api/state")["lookups"], json!({ "flightaware": null, "custom": null }));
+        assert_eq!(change(&h, "/api/lookups", JSON, r#"{"flightaware":{"key":"secret","limit":5}}"#).0, 200);
+        let v = get(&h, "/api/state");
+        assert_eq!(v["lookups"]["flightaware"], json!({ "limit": 5, "used": 0 }));
+        assert!(!v.to_string().contains("secret"));
+        assert!(h.settings.load_lookups() != Default::default());
+        // Not received, or without a callsign yet.
+        for id in ["ABCDEF", "40621D"] {
+            assert_eq!(change(&h, "/api/flight", JSON, &json!({ "id": id }).to_string()).0, 400);
+        }
+        assert_eq!(change(&h, "/api/route", JSON, r#"{"callsign":"BAW1"}"#).0, 400);
+        assert_eq!(change(&h, "/api/lookups", JSON, r#"{"custom":{"name":"x","url":"http://a/{callsign}"}}"#).0, 400);
+        h.switchable = false;
+        assert_eq!(change(&h, "/api/flight", JSON, r#"{"id":"40621D"}"#).0, 404);
+        assert_eq!(change(&h, "/api/lookups", JSON, "{}").0, 404);
+        assert!(get(&h, "/api/state")["lookups"].is_null());
     }
 
     #[test]

@@ -27,6 +27,8 @@ on your computer and shows them in your web browser. The decoders are its own, w
 - **Flight details:** airline, route, model, registration and owner, looked up from [adsbdb](https://www.adsbdb.com)
   and [Virtual Radar Server](https://github.com/vradarserver/standing-data). It picks the route that best fits how the
   aircraft is flying, and warns you when none does.
+- **The real flight** for any aircraft you click, if you add your own FlightAware AeroAPI key, with a monthly limit. You can
+  add another source of routes too.
 - **Ship details:** name, type, status, destination, ETA and size, straight from the ship's own signal.
 - **Filters and a full table:** search for `helicopter`, `airbus spain` or `fishing`.
 - **Signal display** with a spectrum, waterfall and automatic gain, to get the best from your antenna.

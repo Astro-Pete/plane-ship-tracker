@@ -4,6 +4,7 @@ pub mod feed;
 pub mod gain;
 pub mod launcher;
 pub mod log;
+pub mod lookup;
 pub mod map;
 pub mod presence;
 pub mod radio;

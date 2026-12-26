@@ -181,7 +181,9 @@
   .card label { display: grid; gap: 4px; color: var(--muted); }
   .card label.switch { display: flex; padding: 0; color: inherit; }
   .card p.bad { color: var(--bad); }
-  .card .segments { justify-self: start; }
+  .card .segments { justify-self: start; max-width: 100%; overflow-x: auto; }
+  .card summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+  .card details > * + * { margin-top: 10px; }
   .card table { width: 100%; border-collapse: collapse; }
   .card th { color: var(--muted); font-weight: 600; text-align: left; }
   .card :is(th, td) { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line); }
@@ -310,8 +312,22 @@
       <div id="testResults"></div></section>
     <section class="card"><h2>Flight routes</h2>
       <p>Aircraft do not send their origin or destination, so these are looked up by callsign in free databases.</p>
-      <div class="segments" id="routeSource" role="group" aria-label="Where routes come from"><button type="button" value="auto">Automatic</button><button type="button" value="vrs">VRS</button><button type="button" value="adsbdb">adsbdb</button></div>
-      <p id="routeSourceText" role="status"></p></section>
+      <div class="segments" id="routeSource" role="group" aria-label="Where routes come from"><button type="button" value="auto">Automatic</button><button type="button" value="vrs">VRS</button><button type="button" value="adsbdb">adsbdb</button><button type="button" value="custom" id="customChoice" hidden></button></div>
+      <p id="routeSourceText" role="status"></p>
+      <details id="own"><summary>Your own source</summary>
+        <p>Any service that gives a route for a callsign as JSON over https. Check that its terms allow your use. It is asked about every flight, at most one a second.</p>
+        <label>Name <input id="ownName" maxlength="30" autocomplete="off" placeholder="My source"></label>
+        <label>Address, with {callsign} where it goes <input id="ownUrl" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://example.com/routes/{callsign}"></label>
+        <label>Key, if it needs one <input id="ownKey" type="password" autocomplete="new-password" maxlength="200"></label>
+        <label>Header for the key, unless {key} is in the address <input id="ownHeader" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="X-API-Key"></label>
+        <div class="row"><button type="button" class="button" id="saveOwn">Save and test</button><button type="button" class="button" id="removeOwn" hidden>Remove</button></div>
+        <p id="ownText" role="status"></p></details></section>
+    <section class="card" id="aero" hidden><h2>FlightAware flights</h2>
+      <p>Click an aircraft to look up the flight it is really making. This needs your own AeroAPI key. FlightAware gives $5 of use a month free, or $10 if you feed it, and charges for any more.</p>
+      <label>AeroAPI key <input id="aeroKey" type="password" autocomplete="new-password" maxlength="200"></label>
+      <label>Most lookups a month, at $0.005 each <input id="aeroLimit" type="number" min="1" max="2000" step="1" value="1000"></label>
+      <div class="row"><button type="button" class="button main" id="saveAero">Save</button><button type="button" class="button" id="removeAero" hidden>Remove</button></div>
+      <p id="aeroText" role="status"></p></section>
     <section class="card" id="feed" hidden><h2>Feed tracking sites</h2>
       <p>Passes on what you receive, so that you can contribute to sites such as FlightAware. The user guide explains how. Your location is never sent.</p>
       <label class="switch">Let aircraft feeders connect<input type="checkbox" role="switch" id="feedAircraft"></label>
@@ -486,6 +502,8 @@ const altitude = a => a.on_ground ? 'ground' : a.altitude_ft == null ? '–' : n
 
 function select(id, pan) {
   selected = selected === id && !pan ? null : id;
+  // Clicking again is the way to try again.
+  for (const [key, answer] of flights) if (key.startsWith(id + ' ') && /failed|limit|none/.test(answer.state)) flights.delete(key);
   const p = planes.get(id);
   if (pan && p) map.panTo(p.marker.getLatLng());
   render();
@@ -641,6 +659,9 @@ const ROUTE_SOURCES = {
   vrs: { name: 'Virtual Radar Server', link: 'https://github.com/vradarserver/standing-data' },
   adsbdb: { name: 'adsbdb', link: 'https://www.adsbdb.com' },
 };
+const FLIGHTAWARE = { name: 'FlightAware', link: 'https://www.flightaware.com' };
+// The services set up on the tracker, which asks them itself: { flightaware, custom }, each null if not.
+let lookups = {};
 const routes = new Map(), airframes = new Map();
 const RETRY_MS = 30000;
 
@@ -683,11 +704,13 @@ const isAirline = callsign => /^[A-Z]{3}[0-9][A-Z0-9]*$/.test(callsign || '');
 
 const countryNames = new Intl.DisplayNames(['en'], { type: 'region' });
 function country(code) {
+  if (!code) return null;
   try { return countryNames.of(code); } catch { return code; }
 }
 const routeKey = (source, callsign) => source + ' ' + callsign;
 // adsbdb is always asked, as only it has the airline and flight number.
-const sourcesWanted = () => prefs.routes === 'adsbdb' ? ['adsbdb'] : ['adsbdb', 'vrs'];
+const sourcesWanted = () => [...new Set(['adsbdb', ...sourcesAsked()])];
+const sourcesAsked = () => prefs.routes === 'auto' || !ROUTE_SOURCES[prefs.routes] ? Object.keys(ROUTE_SOURCES) : [prefs.routes];
 
 function lookUpRoutes(callsign) {
   if (!isAirline(callsign)) return;
@@ -698,6 +721,7 @@ function lookUpRoutes(callsign) {
     airline: f.airline?.name,
     stops: [f.origin, f.midpoint, f.destination].filter(Boolean),
   }));
+  if (wanted.includes('custom')) lookUpOwn(callsign);
   if (!wanted.includes('vrs')) return;
   lookUp(routes, routeKey('vrs', callsign), `https://vrs-standing-data.adsb.lol/routes/${callsign.slice(0, 2)}/${callsign}.json`, f => {
     const stops = (f._airports || []).filter(s => Number.isFinite(s.lat) && Number.isFinite(s.lon)).map(s => ({
@@ -705,6 +729,48 @@ function lookUpRoutes(callsign) {
       country_name: country(s.countryiso2), latitude: s.lat, longitude: s.lon,
     }));
     return stops.length > 1 && { stops };
+  });
+}
+
+// Answers from the tracker, with the airports as the other sources give them.
+const airportCode = s => s.icao_code || s.iata_code;
+function withPlaces(answer) {
+  const known = new Map([...routes.values()].flatMap(v => v.stops || []).filter(s => s.latitude != null).map(s => [airportCode(s), s]));
+  return { ...answer, stops: answer.stops?.map(s => {
+    const same = known.get(airportCode(s));
+    return { ...s, country_name: s.country_name || country(s.country_code) || same?.country_name,
+      name: s.name || same?.name, municipality: s.municipality || same?.municipality,
+      latitude: s.latitude ?? same?.latitude, longitude: s.longitude ?? same?.longitude };
+  }) };
+}
+async function askTracker(path, question) {
+  try {
+    return withPlaces(await send(path, question));
+  } catch {
+    return { state: 'failed' };
+  }
+}
+function lookUpOwn(callsign) {
+  const key = routeKey('custom', callsign), known = routes.get(key);
+  if (known && !(known.state === 'failed' && Date.now() - known.at > RETRY_MS)) return;
+  routes.set(key, { state: 'loading' });
+  askTracker('/api/route', { callsign }).then(answer => {
+    routes.set(key, { ...answer, at: Date.now() });
+    lookupsDone++; saveLookups(); render();
+  });
+}
+
+// FlightAware is asked only about aircraft someone clicks, as each lookup counts towards the monthly limit.
+const flights = new Map();
+const flightKey = a => a.id + ' ' + a.callsign;
+function lookUpFlight(a) {
+  // The registration finds the flight best, so wait for it.
+  if (!lookups.flightaware || !a.callsign || flights.has(flightKey(a)) || airframeOf(a).state === 'loading') return;
+  const key = flightKey(a), known = airframeOf(a).registration;
+  flights.set(key, { state: 'loading' });
+  askTracker('/api/flight', { id: a.id, registration: known }).then(answer => {
+    flights.set(key, answer);
+    lookupsDone++; render();
   });
 }
 
@@ -720,8 +786,9 @@ function airframeFor(icao) {
 // How well one leg suits what the aircraft is doing: 0 not at all, 1 its height does not fit, 2 well.
 const LOW_FT = 25000;
 function legFit(a, from, to) {
-  if (from.icao_code === to.icao_code) return 0;
+  if (airportCode(from) === airportCode(to)) return 0;
   if (!a.position) return 2;
+  if (from.latitude == null || to.latitude == null) return 1.5; // Cannot be checked, so one that can comes first.
   if (!onRoute(a.position, [from, to]) || flyingAway(a, [from, to])) return 0;
   if (a.on_ground || a.altitude_ft == null || a.altitude_ft > LOW_FT || Math.abs(a.vertical_fpm || 0) < 500) return 2;
   // Low and climbing means it has just left; low and descending means it is nearly there.
@@ -749,10 +816,15 @@ function routeOf(a) {
   return route;
 }
 function chooseRoute(a) {
+  const certain = flights.get(flightKey(a));
+  if (certain?.state === 'found') {
+    const { airline } = routes.get(routeKey('adsbdb', a.callsign)) || {};
+    return { ...certain, airline, source: 'flightaware', all: certain.stops, fit: 2 };
+  }
   if (!isAirline(a.callsign)) return { state: 'none' };
   const answer = source => routes.get(routeKey(source, a.callsign)) || { state: 'loading' };
   const { flight, airline } = answer('adsbdb');
-  const asked = prefs.routes === 'auto' ? Object.keys(ROUTE_SOURCES) : [prefs.routes];
+  const asked = sourcesAsked();
   const found = asked.filter(source => answer(source).state === 'found')
     .map(source => ({ source, all: answer(source).stops, ...currentLeg(a, answer(source).stops) }));
   if (!found.length) {
@@ -762,7 +834,8 @@ function chooseRoute(a) {
   // The best fit wins. If they fit equally well, the first one does: it is updated daily.
   const best = found.reduce((a, b) => b.fit > a.fit ? b : a);
   // Another leg of the same route is no disagreement.
-  const agrees = f => f.stops.every(s => best.all.some(b => b.icao_code === s.icao_code));
+  const agrees = f => f.stops.every(s => best.all.some(b =>
+    s.icao_code && b.icao_code ? s.icao_code === b.icao_code : s.iata_code === b.iata_code));
   const rival = found.find(f => f !== best && f.fit === best.fit && !agrees(f));
   return { state: 'found', flight, airline, ...best, rival };
 }
@@ -791,7 +864,10 @@ function onRoute(position, stops) {
 
 const MISSING = { loading: 'looking up…', none: 'not known', failed: 'lookup unavailable' };
 
-const airport = s => `${s.municipality || s.name} (${s.iata_code || s.icao_code})`;
+const airport = s => {
+  const place = s.municipality || s.name, code = s.iata_code || s.icao_code;
+  return place ? `${place} (${code})` : code;
+};
 
 // ---- Every piece of data: how to show it, sort by it and search it ----
 const origin = a => routeOf(a).stops?.[0], destination = a => routeOf(a).stops?.at(-1);
@@ -1025,7 +1101,7 @@ function flyingAway(a, stops) {
   });
 }
 function routeWarning(a, route) {
-  if (route.state !== 'found' || !a.position || route.fit === 2) return null;
+  if (route.state !== 'found' || !a.position || route.fit === 2 || route.stops.some(s => s.latitude == null)) return null;
   if (!onRoute(a.position, route.stops)) {
     return 'This aircraft is well off that route, so the origin and destination may be out of date.';
   }
@@ -1049,6 +1125,7 @@ function routeFacts(route) {
     ['Origin', airport(origin)],
     ['Via', rest.length ? airport(rest[0]) : null],
     ['Destination', airport(destination)],
+    ['Due to land', route.arrives ? new Date(route.arrives).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : null],
     ['Whole route', whole ? route.all.map(s => s.iata_code || s.icao_code).join(' – ') : null],
   ];
 }
@@ -1081,7 +1158,9 @@ function drawDetails() {
     return;
   }
   lookUpRoutes(a.callsign);
-  const route = routeOf(a), airframe = airframeFor(a.id);
+  const airframe = airframeFor(a.id);
+  lookUpFlight(a);
+  const route = routeOf(a), flight = lookups.flightaware && flights.get(flightKey(a));
   const facts = [
     ...routeFacts(route),
     ...airframeFacts(a, airframe),
@@ -1104,9 +1183,15 @@ function drawDetails() {
     $('details').append(element('p', { textContent:
       `Not certain: ${ROUTE_SOURCES[source].name} has ${airport(stops[0])} to ${airport(stops[stops.length - 1])}, which fits as well.` }));
   }
-  const credit = source => element('a', { href: ROUTE_SOURCES[source].link, target: '_blank', rel: 'noopener', textContent: ROUTE_SOURCES[source].name });
+  const say = text => $('details').append(element('p', { textContent: text }));
+  if (flight?.state === 'loading') say('Asking FlightAware…');
+  if (flight?.state === 'none') say('FlightAware has no flight under way for this aircraft.');
+  if (flight?.state === 'limit') say("This month's FlightAware limit is used up. You can change it on the Tools page.");
+  if (flight?.state === 'failed') say(flight.problem || 'FlightAware could not be asked.');
+  const services = { ...ROUTE_SOURCES, flightaware: FLIGHTAWARE };
+  const credit = source => !services[source].link ? services[source].name : element('a', { href: services[source].link, target: '_blank', rel: 'noopener', textContent: services[source].name });
   const credits = [];
-  if (route.state === 'found') credits.push('Route from ', credit(route.source), '. ');
+  if (route.state === 'found') credits.push(route.source === 'flightaware' ? 'This flight from ' : 'Route from ', credit(route.source), '. ');
   if (airframe.state === 'found') credits.push('Aircraft details from ', credit('adsbdb'), '.');
   if (credits.length) $('details').append(element('p', {}, ...credits));
 }
@@ -1184,6 +1269,7 @@ async function send(path, value) {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value),
   });
   if (!r.ok) throw new Error(await r.text());
+  return r.json();
 }
 function complain(message) {
   $('hint').textContent = message;
@@ -1204,26 +1290,27 @@ $('mode').onclick = async e => {
 };
 
 // ---- Preferences, kept in this browser ----
+const ROUTE_TEXT = {
+  auto: 'Asks them all, and shows the route that best fits where the aircraft is, its direction and whether it is climbing or descending.',
+  vrs: 'Virtual Radar Server only. Corrected by its users and updated daily, but it lists fewer flights.',
+  adsbdb: 'adsbdb only. It lists more flights, but more of its routes are out of date.',
+  custom: 'Only the source that you set up below.',
+};
 const prefs = { theme: 'auto', darkMap: true, tracks: true, names: true, home: true, rings: true, legend: true, hold: false, range: 30, routes: 'auto' };
 try { Object.assign(prefs, JSON.parse(localStorage.getItem('preferences'))); } catch { /* Storage is unavailable or damaged. */ }
-if (!ROUTE_SOURCES[prefs.routes]) prefs.routes = 'auto';
+if (!ROUTE_TEXT[prefs.routes]) prefs.routes = 'auto';
 const systemDark = matchMedia('(prefers-color-scheme: dark)');
 const isDark = () => prefs.theme === 'dark' || prefs.theme === 'auto' && systemDark.matches;
 const SUN = '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>';
 const MOON = '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>';
-const ROUTE_TEXT = {
-  auto: 'Asks both, and shows the route that best fits where the aircraft is, its direction and whether it is climbing or descending.',
-  vrs: 'Virtual Radar Server only. Corrected by its users and updated daily, but it lists fewer flights.',
-  adsbdb: 'adsbdb only. It lists more flights, but more of its routes are out of date.',
-};
 function applyPrefs() {
   const dark = isDark(), box = $('map').classList;
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   $('theme').innerHTML = `<svg class="line" viewBox="0 0 24 24">${dark ? SUN : MOON}</svg>`;
   $('theme').ariaLabel = $('theme').title = dark ? 'Use the light theme' : 'Use the dark theme';
   for (const b of $('themes').children) b.ariaPressed = b.value === prefs.theme;
-  for (const b of $('routeSource').children) b.ariaPressed = b.value === prefs.routes;
-  $('routeSourceText').textContent = ROUTE_TEXT[prefs.routes];
+  for (const b of $('routeSource').children) b.ariaPressed = b.value === (ROUTE_SOURCES[prefs.routes] ? prefs.routes : 'auto');
+  $('routeSourceText').textContent = ROUTE_TEXT[ROUTE_SOURCES[prefs.routes] ? prefs.routes : 'auto'];
   for (const box of document.querySelectorAll('[data-pref]')) box.checked = prefs[box.dataset.pref];
   box.toggle('dark-map', dark && prefs.darkMap);
   box.toggle('no-names', !prefs.names);
@@ -1567,6 +1654,79 @@ $('feedAircraft').onchange = async e => {
 $('saveFeed').onclick = () => saveFeed($('feedAircraft').checked, listed($('feedShips').value));
 $('feedShips').onkeydown = e => { if (e.key === 'Enter') $('saveFeed').click(); };
 
+let lookupsShown = '';
+function drawLookups(state) {
+  lookups = state || {};
+  $('own').hidden = $('aero').hidden = !state;
+  const now = JSON.stringify(lookups);
+  if (now === lookupsShown) return; // Leave anything being typed alone.
+  const before = JSON.parse(lookupsShown || '{}'), { flightaware, custom } = lookups;
+  lookupsShown = now;
+  if (JSON.stringify(custom) !== JSON.stringify(before.custom)) {
+    if (custom) ROUTE_SOURCES.custom = { name: custom.name }; else delete ROUTE_SOURCES.custom;
+    for (const key of [...routes.keys()]) if (key.startsWith('custom ') && lookupsKnown !== JSON.stringify(custom)) routes.delete(key);
+    try { sessionStorage.setItem('ownSource', lookupsKnown = JSON.stringify(custom)); } catch { /* Not essential. */ }
+    lookupsDone++;
+    $('customChoice').hidden = !custom;
+    $('customChoice').textContent = custom?.name || '';
+    $('ownName').value = custom?.name || '';
+    $('ownUrl').value = custom?.url || '';
+    $('ownHeader').value = custom?.header || '';
+    $('ownKey').value = '';
+    $('ownKey').placeholder = custom?.has_key ? 'Saved' : '';
+    $('removeOwn').hidden = !custom;
+    applyPrefs();
+  }
+  if (flightaware?.limit !== before.flightaware?.limit) {
+    $('aeroKey').value = '';
+    $('aeroKey').placeholder = flightaware ? 'Saved' : '';
+    $('aeroLimit').value = flightaware?.limit || 1000;
+    $('removeAero').hidden = !flightaware;
+  }
+  $('aeroText').className = '';
+  $('aeroText').textContent = !flightaware ? 'Off.'
+    : `On. ${number(flightaware.used)} of ${number(flightaware.limit)} used this month, about $${(flightaware.used * 0.005).toFixed(2)}.`;
+}
+let lookupsKnown = sessionStorage.getItem('ownSource');
+async function saveLookup(change, text) {
+  $(text).className = '';
+  try {
+    await send('/api/lookups', change);
+    drawLookups((await get('/api/state')).lookups);
+    return true;
+  } catch (error) {
+    $(text).className = 'bad';
+    $(text).textContent = error.message[0].toUpperCase() + error.message.slice(1) + '.';
+  }
+}
+$('saveAero').onclick = async () => {
+  const typed = $('aeroKey').value;
+  if (await saveLookup({ flightaware: { key: typed, limit: +$('aeroLimit').value } }, 'aeroText')) {
+    $('aeroKey').value = '';
+    flights.clear();
+  }
+};
+$('removeAero').onclick = () => saveLookup({ flightaware: null }, 'aeroText');
+$('removeOwn').onclick = async () => { if (await saveLookup({ custom: null }, 'ownText')) $('ownText').textContent = 'Removed.'; };
+$('saveOwn').onclick = async () => {
+  const custom = { name: $('ownName').value, url: $('ownUrl').value, header: $('ownHeader').value, key: $('ownKey').value };
+  if (!await saveLookup({ custom }, 'ownText')) return;
+  $('ownKey').value = '';
+  const heard = latest.filter(a => isAirline(a.callsign)).slice(0, 3);
+  if (!heard.length) return $('ownText').textContent = 'Saved. It will be tested when an airline flight is heard.';
+  $('ownText').textContent = 'Saved. Testing…';
+  let problem = 'it does not know the flights being heard now';
+  for (const { callsign } of heard) { // One flight may simply not be listed.
+    const answer = await askTracker('/api/route', { callsign });
+    if (answer.state === 'found') {
+      return $('ownText').textContent = `It works: ${callsign} is ${answer.stops.map(airport).join(' to ')}.`;
+    }
+    problem = answer.problem || problem;
+  }
+  $('ownText').className = 'bad';
+  $('ownText').textContent = 'Saved, but the test found no route: ' + problem;
+};
+
 async function swapDongles() {
   try {
     await send('/api/swap', null);
@@ -1644,6 +1804,7 @@ async function update() {
     drawMeter(data.signal);
     drawDevice(data);
     drawFeed(data.feed);
+    drawLookups(data.lookups);
     for (const kind in bands) bands[kind].drawGain(data.gain[kind]);
     runTest(data, countMessages(data));
     latest = data.items;

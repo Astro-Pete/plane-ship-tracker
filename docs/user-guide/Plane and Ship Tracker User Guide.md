@@ -397,6 +397,35 @@ Aircraft do not send their flight number, route, model or owner. The app looks t
 
 Everything about a ship comes from the ship itself. Crews type in the **status**, **destination** and **ETA** by hand, so a boat tied up in harbour may still say "Under way".
 
+### 8.3 The Real Flight, from FlightAware
+
+The databases above give the usual route for a callsign. FlightAware knows the flight an aircraft is really making, including one with a different route today. When you click an aircraft, the app can look it up and show its flight number, origin, destination and when it is due to land.
+
+This needs your own AeroAPI key. FlightAware charges $0.005 a lookup, but at the time of writing gives $5 of use a month free, or $10 if you feed it (section 5.6). Check its [current prices](https://www.flightaware.com/commercial/aeroapi/) first, as it may ask for a payment card and charges for use beyond that.
+
+1. Sign in to FlightAware, open its AeroAPI page, choose the **Personal** plan and create a key.
+2. In the app, open **Tools** and find **FlightAware flights**.
+3. Paste the key, set the most lookups you want in a month, and click **Save**. 1,000 lookups cost about $5, and 2,000 about $10.
+
+- **Only aircraft you click are looked up,** and each one once an hour at most. The result is shared by everyone viewing the tracker, and so is the limit.
+- **At the limit, lookups stop** until the next month begins (UTC). The card shows how many have been used. It counts only this tracker, so use of the same key elsewhere is extra.
+- **The key stays on the computer running the tracker** and is never shown again. If you enter it from another device, it crosses your home network without encryption, so do that only on a network you trust.
+
+### 8.4 Adding Your Own Source
+
+If you know of another service that gives routes, you can add it on the **Tools** page, under **Flight routes** and **Your own source**. The app comes with none set up. Check that the service's terms allow your use: some are free for personal use only.
+
+| Box | What to enter |
+|---|---|
+| **Name** | Anything short, for the button |
+| **Address** | The service's https address, with `{callsign}` where the callsign goes, such as `https://example.com/routes/{callsign}` |
+| **Key** | Only if the service needs one |
+| **Header for the key** | The header name the service asks for, such as `X-API-Key`. Leave it empty if the key goes in the address, and put `{key}` there instead |
+
+**Save and test** tries it with a flight being heard now, and shows the route it found. The answer must be JSON with an origin and destination, a list of airports, or text such as `EGLL-LFPG`; the app recognises most common layouts. Your source then has its own button, and **Automatic** includes it.
+
+It is asked about every flight you receive, at most one a second for each open page, and each answer is kept for a day.
+
 ## 9. Filters
 
 Type in **Filter by anything** to search every text detail at once. Words can be in any order: `airbus spain` finds Airbus aircraft with Spain at either end of their route.
@@ -585,6 +614,7 @@ The log is called **Plane and Ship Tracker.log**. Each start begins a new one an
 - **Your saved location stays on your computer.** With `share`, others on your home network can see it.
 - **OpenStreetMap** supplies the background map, so its servers can see which area you are looking at.
 - **adsbdb.com** is sent the callsigns and addresses of the aircraft you receive, to look them up. **adsb.lol**, which serves the VRS routes, is sent the callsigns only, unless you choose adsbdb alone.
+- **FlightAware**, if you add a key, is sent the registration or callsign of the aircraft you click. **Your own source**, if you add one, is sent callsigns. Neither is sent your location.
 - **Ships** are never looked up.
 - **Feeding is off** unless you turn it on. It passes on the messages you receive, but not your location (section 5.7).
 

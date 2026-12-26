@@ -1,7 +1,7 @@
 //! Remembers between runs where the receiver is, what was viewed and which dongle does what.
 
 use std::fs;
-use std::io::ErrorKind;
+use std::io::{ErrorKind, Write};
 use std::path::PathBuf;
 
 use anyhow::{Context, Result};
@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 
 use crate::aircraft::cpr::LatLon;
 use crate::feed::FeedChoice;
+use crate::lookup::{LookupChoice, Usage};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
@@ -169,6 +170,45 @@ impl Settings {
         let path = self.feed_path();
         fs::create_dir_all(path.parent().unwrap_or(&path))
             .and_then(|_| fs::write(&path, choice.to_json().to_string()))
+            .with_context(|| format!("could not update {}", path.display()))
+    }
+
+    fn lookups_path(&self) -> PathBuf {
+        self.0.with_file_name("lookups.json")
+    }
+
+    pub fn load_lookups(&self) -> LookupChoice {
+        let text = fs::read_to_string(self.lookups_path()).unwrap_or_default();
+        LookupChoice::from_saved(&serde_json::from_str(&text).unwrap_or_default())
+    }
+
+    /// Holds keys, so other users of this computer may not read it.
+    pub fn save_lookups(&self, choice: &LookupChoice) -> Result<()> {
+        let path = self.lookups_path();
+        let mut options = fs::OpenOptions::new();
+        options.write(true).create(true).truncate(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        fs::create_dir_all(path.parent().unwrap_or(&path))
+            .and_then(|_| options.open(&path)?.write_all(choice.to_saved().to_string().as_bytes()))
+            .with_context(|| format!("could not update {}", path.display()))
+    }
+
+    fn usage_path(&self) -> PathBuf {
+        self.0.with_file_name("lookups-used.json")
+    }
+
+    pub fn load_usage(&self) -> Usage {
+        let text = fs::read_to_string(self.usage_path()).unwrap_or_default();
+        let v: Value = serde_json::from_str(&text).unwrap_or_default();
+        Usage { month: v["month"].as_str().unwrap_or_default().into(), used: v["used"].as_u64().unwrap_or(0) }
+    }
+
+    pub fn save_usage(&self, usage: &Usage) -> Result<()> {
+        let path = self.usage_path();
+        let text = json!({ "month": usage.month, "used": usage.used }).to_string();
+        fs::create_dir_all(path.parent().unwrap_or(&path))
+            .and_then(|_| fs::write(&path, text))
             .with_context(|| format!("could not update {}", path.display()))
     }
 

@@ -7,7 +7,7 @@ pub fn note(message: impl std::fmt::Display) {
     eprintln!("{}  {message}", utc(seconds));
 }
 
-fn utc(seconds: u64) -> String {
+pub fn utc(seconds: u64) -> String {
     let (days, time) = (seconds / 86_400, seconds % 86_400);
     // Counting from 1 March puts the leap day at the end of the year.
     let z = days + 719_468;
