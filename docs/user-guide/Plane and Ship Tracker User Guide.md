@@ -380,10 +380,13 @@ Click an aircraft or ship, on the map or in the list, to see its details beside 
 
 ![The details of an aircraft, with its route, model and owner.](assets/details-aircraft.png)
 
-Aircraft do not send their flight number, route, model or owner. The app looks these up from the free [adsbdb.com](https://www.adsbdb.com) database.
+Aircraft do not send their flight number, route, model or owner. The app looks these up in free databases: [adsbdb](https://www.adsbdb.com) for all of them, and [Virtual Radar Server](https://github.com/vradarserver/standing-data) (VRS) as a second source of routes.
 
 - **"Not known" flight numbers are common.** Many airlines fly under a callsign that differs from the ticket number, such as RYR34VE.
-- **The route is the usual one for that callsign**, not a live flight plan, so it can be out of date. The app warns you if the aircraft is well away from it, or flying away from the destination. Some flights use one number for several legs, and only one leg is on file.
+- **The route is the usual one for that callsign**, not a live flight plan, so it can be out of date. The app warns you if the aircraft is well away from it, or flying away from the destination.
+- **The two databases sometimes disagree.** The app shows the route that best fits where the aircraft is, its direction and whether it is climbing or descending. If both fit equally well, it shows the VRS one and says "Not certain", with the other route.
+- **Flights with several legs** show the leg the aircraft seems to be on, with the whole route below it, such as JFK – LGG – RUH.
+- **To use only one database,** choose it under **Flight routes** on the **Tools** page. VRS is updated daily but lists fewer flights; adsbdb lists more, but more of them are out of date. Each browser remembers its own choice.
 - **Private flights** usually have no route.
 
 ![The warning shown when an aircraft does not match its listed route.](assets/route-warning.png)
@@ -581,7 +584,7 @@ The log is called **Plane and Ship Tracker.log**. Each start begins a new one an
 - **Only your own computer can open the map page**, unless you turn on always-on mode or `share` (section 5.5).
 - **Your saved location stays on your computer.** With `share`, others on your home network can see it.
 - **OpenStreetMap** supplies the background map, so its servers can see which area you are looking at.
-- **adsbdb.com** is sent the callsigns and addresses of the aircraft you receive, to look them up.
+- **adsbdb.com** is sent the callsigns and addresses of the aircraft you receive, to look them up. **adsb.lol**, which serves the VRS routes, is sent the callsigns only, unless you choose adsbdb alone.
 - **Ships** are never looked up.
 - **Feeding is off** unless you turn it on. It passes on the messages you receive, but not your location (section 5.7).
 
@@ -616,6 +619,7 @@ Plane and Ship Tracker decodes both signals with its own code, written in Rust. 
 | [Leaflet](https://leafletjs.com) | Showing the map |
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) | The background map, by its contributors |
 | [adsbdb](https://www.adsbdb.com) | Aircraft routes, models and owners |
+| [Virtual Radar Server](https://github.com/vradarserver/standing-data) | Aircraft routes, sent in by its users and served by [adsb.lol](https://www.adsb.lol) |
 
 **Licence:** Plane and Ship Tracker is free software under the [GNU General Public License, version 3](https://www.gnu.org/licenses/gpl-3.0.html). You may use, change and share it. If you pass on a changed version, you must share its source code under the same licence. It comes with no warranty. The licences of the libraries it includes are in `THIRD-PARTY-LICENSES.txt`.
 

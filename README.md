@@ -24,8 +24,9 @@ on your computer and shows them in your web browser. The decoders are its own, w
 
 - **Live map** with aircraft coloured by altitude and ships by type, their tracks, and range rings around your home.
 - **One dongle or two.** One can take turns between aircraft and ships; two receive both all the time.
-- **Flight details:** airline, route, model, registration and owner, looked up from [adsbdb](https://www.adsbdb.com),
-  with a warning when the listed route does not match where the aircraft is going.
+- **Flight details:** airline, route, model, registration and owner, looked up from [adsbdb](https://www.adsbdb.com)
+  and [Virtual Radar Server](https://github.com/vradarserver/standing-data). It picks the route that best fits how the
+  aircraft is flying, and warns you when none does.
 - **Ship details:** name, type, status, destination, ETA and size, straight from the ship's own signal.
 - **Filters and a full table:** search for `helicopter`, `airbus spain` or `fishing`.
 - **Signal display** with a spectrum, waterfall and automatic gain, to get the best from your antenna.
@@ -79,7 +80,7 @@ Section 5.6 of the User Guide goes through a whole Pi station step by step, incl
 ## Privacy
 
 Your location stays on your computer. The background map comes from OpenStreetMap, whose servers can see which area you
-are viewing, and aircraft callsigns and addresses are sent to adsbdb to look them up. Ships are never looked up.
+are viewing, and aircraft callsigns and addresses are sent to adsbdb, and callsigns to adsb.lol, to look them up. Ships are never looked up.
 If you turn on feeding, the messages you receive are passed on, but not your location.
 
 ## Building it, and helping
