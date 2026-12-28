@@ -310,6 +310,7 @@ fn state(hub: &Hub) -> Value {
     json!({
         "mode": mode.name(),
         "switchable": hub.switchable,
+        "version": env!("CARGO_PKG_VERSION"),
         // Set only when each kind has its own dongle.
         "dongles": hub.two_dongles().then(|| json!({ "aircraft": receiving.aircraft, "ships": receiving.ships })),
         "receiving": { "aircraft": receiving.aircraft, "ships": receiving.ships },

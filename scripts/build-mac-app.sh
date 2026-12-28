@@ -40,10 +40,11 @@ codesign --force --sign - "$app"
 echo "Built $app"
 if [ "${1:-}" = --release ]; then
   name=plane-ship-tracker-macos
-  rm -rf "dist/$name" "dist/$name.zip"
+  zip="dist/$name-v$version.zip"
+  rm -rf "dist/$name" "$zip"
   mkdir "dist/$name"
   cp -R "$app" "dist/$name/"
   cp LICENSE THIRD-PARTY-LICENSES.txt docs/user-guide/*.pdf "docs/Antenna lengths.txt" "dist/$name/"
-  ditto -c -k --norsrc --noextattr --keepParent "dist/$name" "dist/$name.zip"
-  echo "Built dist/$name.zip"
+  ditto -c -k --norsrc --noextattr --keepParent "dist/$name" "$zip"
+  echo "Built $zip"
 fi

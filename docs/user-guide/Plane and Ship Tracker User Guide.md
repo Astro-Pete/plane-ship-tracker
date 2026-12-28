@@ -4,7 +4,7 @@ Description: User guide for Plane and Ship Tracker (source of the PDF; tools/gen
 Created: 2026-12-23 22:05 (UTC)
 Last modified: 2026-12-28 11:52 (UTC)
 Change log:
-  2026-12-28 11:52 - Version 0.3.1: ship feeding proven with MarineTraffic (5.7), checking a feed (14.4)
+  2026-12-28 11:52 - Version 0.3.1: ship feeding proven with MarineTraffic (5.7), checking a feed (14.4), version in Tools and download names
   2026-12-26 11:06 - Version 0.3: two route databases (8.1), FlightAware lookups (8.3), your own source (8.4)
   2026-12-25 12:26 - Version 0.2: Pi station step by step (5.6), feeding other sites (5.7)
   2026-12-24 16:49 - Public release: downloads, Mac section, tips (12.6), log location, licence
@@ -16,7 +16,7 @@ Change log:
 
 # Plane and Ship Tracker — User Guide
 
-Version: 0.3
+Version: 0.3.1
 
 ---
 
@@ -79,7 +79,7 @@ You also need an internet connection for the background map, and for aircraft ro
 ### 3.1 The Download
 
 1. Open the [latest release](https://github.com/Astro-Pete/plane-ship-tracker/releases/latest) on GitHub. No account is needed.
-2. Under **Assets**, download **plane-ship-tracker-windows-x64.zip**.
+2. Under **Assets**, download **plane-ship-tracker-windows-x64-v0.3.1.zip**.
 3. Right-click it, choose **Extract All**, and put the folder somewhere simple such as `C:\PlaneShipTracker`.
 
 ### 3.2 The WinUSB Driver (Once)
@@ -107,7 +107,7 @@ No dongle driver is needed.
 ### 4.1 The Download
 
 1. Open the [latest release](https://github.com/Astro-Pete/plane-ship-tracker/releases/latest) on GitHub.
-2. Under **Assets**, download **plane-ship-tracker-macos.zip** and double-click it to unzip it.
+2. Under **Assets**, download **plane-ship-tracker-macos-v0.3.1.zip** and double-click it to unzip it.
 3. Drag **Plane and Ship Tracker** to **Applications**.
 
 ### 4.2 Opening It the First Time
@@ -134,10 +134,10 @@ This makes **Plane and Ship Tracker.app** in the `dist` folder. A copy you built
 
 ### 5.1 The Download
 
-Download **plane-ship-tracker-linux-x86_64.tar.gz** from the [latest release](https://github.com/Astro-Pete/plane-ship-tracker/releases/latest), put it where you want to keep it, and unpack it there:
+Download **plane-ship-tracker-linux-x86_64-v0.3.1.tar.gz** from the [latest release](https://github.com/Astro-Pete/plane-ship-tracker/releases/latest), put it where you want to keep it, and unpack it there:
 
 ```
-tar xzf plane-ship-tracker-linux-x86_64.tar.gz
+tar xzf plane-ship-tracker-linux-x86_64-v0.3.1.tar.gz
 cd plane-ship-tracker-linux-x86_64
 ```
 
@@ -161,11 +161,11 @@ Linux has its own TV driver, which takes the dongle as soon as it is plugged in.
 
 Use a Raspberry Pi 4 or 5 with the **64-bit** Raspberry Pi OS (Bookworm or newer) and its desktop. To check, run `uname -m` and `ldd --version` in a terminal: they should show `aarch64`, and 2.35 or higher.
 
-1. Download **plane-ship-tracker-raspberry-pi.tar.gz** from the [latest release](https://github.com/Astro-Pete/plane-ship-tracker/releases/latest), and put it where you want to keep it.
+1. Download **plane-ship-tracker-raspberry-pi-v0.3.1.tar.gz** from the [latest release](https://github.com/Astro-Pete/plane-ship-tracker/releases/latest), and put it where you want to keep it.
 2. Unpack it there and run the setup:
 
 ```
-tar xzf plane-ship-tracker-raspberry-pi.tar.gz
+tar xzf plane-ship-tracker-raspberry-pi-v0.3.1.tar.gz
 cd plane-ship-tracker-raspberry-pi
 ./setup-linux.sh
 ```
@@ -209,10 +209,10 @@ On a Mac or Windows PC, the `share` command (section 13) does the same for as lo
 
 This sets up a Pi by the antenna that runs all the time, shows the map on your other devices and feeds FlightAware. It uses your present Raspberry Pi OS, so there is no need to wipe the Pi. If you do not want to feed FlightAware, stop after step 4.
 
-**1. Unpack the tracker.** Download **plane-ship-tracker-raspberry-pi.tar.gz** as in section 5.4. In the folder where you want to keep it:
+**1. Unpack the tracker.** Download **plane-ship-tracker-raspberry-pi-v0.3.1.tar.gz** as in section 5.4. In the folder where you want to keep it:
 
 ```
-tar xzf plane-ship-tracker-raspberry-pi.tar.gz
+tar xzf plane-ship-tracker-raspberry-pi-v0.3.1.tar.gz
 cd plane-ship-tracker-raspberry-pi
 ```
 
@@ -548,6 +548,7 @@ If it still overloads at low gain, move the antenna away from the transmitter th
 - **Flight routes** chooses where origins and destinations come from (sections 8.1 and 8.4).
 - **FlightAware flights** looks up the aircraft you click (section 8.3).
 - **Feed tracking sites** passes what you receive on to sites such as FlightAware (sections 5.6 and 5.7).
+- **The version** of the tracker that is running is at the bottom, with a link to the latest one.
 
 ### 12.6 Tips and Tricks
 
@@ -705,6 +706,7 @@ It is not affiliated with any of these projects, or with the makers of the dongl
 - Radio noise is no longer passed on to ship sites as if it were a message.
 - Sending ships has been tested with MarineTraffic (section 5.7).
 - How to check what a feed sends (section 14.4).
+- The version is shown at the bottom of the **Tools** page, and is part of each download's name.
 
 ### 16.2 Version 0.3
 

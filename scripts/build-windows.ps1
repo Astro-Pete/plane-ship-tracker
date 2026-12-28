@@ -1,4 +1,4 @@
-# Builds dist\plane-ship-tracker-windows-x64.zip. Run on Windows with Rust installed.
+# Builds dist\plane-ship-tracker-windows-x64-v<version>.zip. Run on Windows with Rust installed.
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..")
 $target = "x86_64-pc-windows-msvc"
@@ -12,6 +12,7 @@ if (Test-Path $folder) { Remove-Item -Recurse -Force $folder }
 New-Item -ItemType Directory -Force $folder | Out-Null
 Copy-Item "target\$target\release\plane-ship-tracker.exe" $folder
 Copy-Item LICENSE, THIRD-PARTY-LICENSES.txt, "docs\user-guide\*.pdf", "docs\Antenna lengths.txt" $folder
-$zip = "dist\plane-ship-tracker-windows-x64.zip"
+$version = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"')[0].Matches[0].Groups[1].Value
+$zip = "dist\plane-ship-tracker-windows-x64-v$version.zip"
 Compress-Archive -Path $folder -DestinationPath $zip -Force
 Write-Output "Built $zip"

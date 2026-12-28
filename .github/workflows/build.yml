@@ -55,6 +55,7 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+      - run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
       - uses: actions/download-artifact@v4
         with: { path: files, merge-multiple: true }
       - run: cd files && sha256sum * | tee ../SHA256SUMS.txt && mv ../SHA256SUMS.txt .

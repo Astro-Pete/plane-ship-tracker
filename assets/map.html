@@ -175,6 +175,8 @@
 
   .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); align-items: start; gap: 12px; max-width: 1180px; margin: 0 auto; padding: 14px 14px 2px; }
   .card { display: grid; gap: 11px; min-width: 0; padding: 15px; border: 1px solid var(--line); border-radius: var(--round); background: var(--panel); box-shadow: var(--shadow); }
+  #version { margin: 0; padding: 0 14px 14px; color: var(--muted); text-align: center; }
+  #version a { color: var(--accent); }
   /* Tools: columns that each pack their own cards, so that a tall card leaves no gap beside it. */
   #tools { container-type: inline-size; }
   #tools .cards { grid-template-columns: 1fr; align-items: stretch; padding-bottom: 14px; }
@@ -357,7 +359,8 @@
       <div class="row"><button type="button" class="button" id="saveFeed">Save</button></div>
       <p id="feedShipsText" role="status"></p></section>
     </div>
-  </div></div>
+  </div>
+    <p id="version"></p></div>
   <div id="device" class="cover" hidden><div class="cards" id="deviceCards"></div></div>
   <section id="settings" class="closed" aria-label="Settings">
     <header><h2>Settings</h2><button type="button" class="round" id="closeSettings" aria-label="Close settings"><svg class="line" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
@@ -1611,6 +1614,13 @@ function drawMeter(signal) {
 }
 
 // ---- Device page ----
+function drawVersion(data) {
+  const text = `Plane & Ship Tracker version ${data.version}. `;
+  if ($('version').firstChild?.textContent === text) return;
+  $('version').replaceChildren(text, element('a', { textContent: 'See the latest', target: '_blank', rel: 'noopener',
+    href: 'https://github.com/Astro-Pete/plane-ship-tracker/releases/latest' }));
+}
+
 function drawDevice(data) {
   const { aircraft, ships } = data.receiving, two = aircraft && ships && aircraft !== ships;
   const facts = pairs => element('dl', { className: 'facts' }, ...pairs.flatMap(([k, v]) => [element('dt', { textContent: k }), element('dd', { textContent: v })]));
@@ -1825,6 +1835,7 @@ async function update() {
     turn = data.turn;
     drawMeter(data.signal);
     drawDevice(data);
+    drawVersion(data);
     drawFeed(data.feed);
     drawLookups(data.lookups);
     for (const kind in bands) bands[kind].drawGain(data.gain[kind]);
