@@ -97,9 +97,17 @@ impl Tracker {
     }
 
     pub fn ships(&self) -> impl Iterator<Item = &Ship> {
-        self.ships
-            .values()
-            .filter(|s| s.messages >= 2 || self.distance_nm(s).is_some_and(|d| d < LIKELY_RANGE_NM))
+        self.ships.values().filter(|s| self.is_believed(s))
+    }
+
+    /// Takes in a frame. Returns whether it is worth passing on, rather than likely noise.
+    pub fn accept(&mut self, frame: &Frame) -> bool {
+        let Some(mmsi) = self.update(frame).map(|(_, s)| s.mmsi) else { return false };
+        self.is_believed(&self.ships[&mmsi])
+    }
+
+    fn is_believed(&self, s: &Ship) -> bool {
+        s.messages >= 2 || self.distance_nm(s).is_some_and(|d| d < LIKELY_RANGE_NM)
     }
 
     pub fn distance_nm(&self, s: &Ship) -> Option<f64> {
@@ -133,5 +141,17 @@ mod tests {
         assert_eq!(s.particulars.callsign.as_deref(), Some("MABC1"));
         t.expire(62.0);
         assert_eq!(t.ships().count(), 0);
+    }
+
+    #[test]
+    fn noise_is_not_passed_on() {
+        let mut t = Tracker::new(Some(LatLon { lat: 50.83, lon: -0.23 }), 60.0);
+        let frame = |bytes: &[u8]| Frame { channel: Channel::B, bytes: bytes.to_vec(), time: 0.0, rssi_dbfs: -20.0 };
+        // Received from noise: says it is a search and rescue aircraft, but is too short for one.
+        assert!(!t.accept(&frame(&[0x24, 0x94, 0xBB, 0x5D, 0xE9, 0x24, 0xE0, 0x44, 0xA9, 0x5D, 0x73, 0x4D])));
+        assert_eq!(t.ships.len(), 0);
+        // One message without a position could be noise. A second makes it a ship.
+        assert!(!t.accept(&static_report(0, 40, "SEA BREEZE")));
+        assert!(t.accept(&static_report(1, 90, "MABC1")));
     }
 }
