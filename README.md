@@ -35,7 +35,7 @@ on your computer and shows them in your web browser. The decoders are its own, w
 - **Reception test and antenna calculator**, to compare antennas and places.
 - **Always on:** leave a Raspberry Pi by the antenna and open the map on any phone or computer at home.
 - **Feeds tracking sites:** pass aircraft on to FlightAware and others through their own feeders, and ships to sites
-  such as AISHub. Off unless you turn it on.
+  such as MarineTraffic. Off unless you turn it on.
 - **Light and dark themes.**
 
 | Ships in harbour | Spectrum and waterfall |

@@ -2,8 +2,9 @@
 File: Plane and Ship Tracker User Guide.md
 Description: User guide for Plane and Ship Tracker (source of the PDF; tools/generate_user_guide_pdf.py builds it)
 Created: 2026-12-23 22:05 (UTC)
-Last modified: 2026-12-26 11:06 (UTC)
+Last modified: 2026-12-28 11:52 (UTC)
 Change log:
+  2026-12-28 11:52 - Version 0.3.1: ship feeding proven with MarineTraffic (5.7), checking a feed (14.4)
   2026-12-26 11:06 - Version 0.3: two route databases (8.1), FlightAware lookups (8.3), your own source (8.4)
   2026-12-25 12:26 - Version 0.2: Pi station step by step (5.6), feeding other sites (5.7)
   2026-12-24 16:49 - Public release: downloads, Mac section, tips (12.6), log location, licence
@@ -283,9 +284,9 @@ Feeding works on every system, but the normal app stops when you close its page,
 
 **Aircraft.** Several feeder programs can connect at once. For Flightradar24, choose the receiver type **ModeS Beast (TCP)** in its feeder's setup, with the address `127.0.0.1:30005`, and answer no to MLAT. For other sites, look for a setting called Beast input, with the same address and port.
 
-**Ships.** Sites such as AISHub give you an address and port when you join. Enter them in **Send ships to**, for example `data.example.com:1234`, and choose **Save**. Separate several with commas. The tracker sends standard NMEA messages by UDP. Sites do not confirm that they arrive, so check your station's page on the site.
+**Ships.** Sites such as MarineTraffic and AISHub give you an address and port when you join. Enter them in **Send ships to**, for example `data.example.com:1234`, and choose **Save**. Separate several with commas. The tracker sends standard NMEA messages by UDP. Sites do not confirm that they arrive, so check your station's page on the site. A new station can show as online for an hour or more before its first vessels are listed. Section 14.4 shows how to see what is being sent.
 
-*Only FlightAware has been tried with a real station so far. Ship messages have been checked with an independent decoder, but not yet with a site.*
+*Tested with FlightAware for aircraft and MarineTraffic for ships. Other sites should work but have not been tried.*
 
 **Worth knowing**
 
@@ -641,6 +642,43 @@ The log is called **Plane and Ship Tracker.log**. Each start begins a new one an
 | "Lost contact with the tracker" | The app has stopped. Open it again |
 | The app does not start on Windows | Read the message in the window before pressing Enter, and send the log (section 14.1) with your question |
 
+### 14.4 Checking What a Feed Sends
+
+If a site shows nothing, `tcpdump` shows what is really leaving the tracker's computer. These commands are for a Raspberry Pi or Linux. Install it once:
+
+```
+sudo apt install -y tcpdump
+```
+
+**Ships.** Use the port the site gave you in place of `1234`. This shows five messages, then stops:
+
+```
+sudo tcpdump -i any -n -A -c 5 udp port 1234
+```
+
+Each one has a line with the address it is going to, then the message itself, after a few odd characters:
+
+```
+IP 192.168.1.20.37349 > 203.0.113.5.1234: UDP, length 49
+!AIVDM,1,1,,B,177KQJ5000G?tO`K>RA1wUbN0TKH,0*5C
+```
+
+| What you see | What it means |
+|---|---|
+| `!AIVDM` lines, going to the right address and port | The tracker is doing its part. If the site stays empty for a day, send it one of the lines and ask whether it arrives |
+| The wrong address or port | Correct **Send ships to** on the **Tools** page |
+| Nothing for a few minutes | Press **Ctrl+C**. Check that ships are on the map, that the tracker is on **Ships** or **Both**, and that **Send ships to** is saved |
+
+Moored ships may send only every three minutes, so allow time in a quiet place. Long messages, such as those with a ship's name, take two lines. Remove your own network address before posting a capture.
+
+**Aircraft.** The feeder collects these from the tracker on the same computer, in a form that is not readable text. This only shows whether they are flowing:
+
+```
+sudo tcpdump -i lo -n -c 5 tcp port 30005
+```
+
+Lines ending in a `length` above 0 are aircraft data. For FlightAware, `piaware-status` then shows whether it is being passed on.
+
 ## 15. Credits
 
 Plane and Ship Tracker decodes both signals with its own code, written in Rust. It relies on:
@@ -662,7 +700,13 @@ It is not affiliated with any of these projects, or with the makers of the dongl
 
 ## 16. Change History
 
-### 16.1 Version 0.3
+### 16.1 Version 0.3.1
+
+- Radio noise is no longer passed on to ship sites as if it were a message.
+- Sending ships has been tested with MarineTraffic (section 5.7).
+- How to check what a feed sends (section 14.4).
+
+### 16.2 Version 0.3
 
 - Routes come from two free databases, and the app shows the one that best fits how the aircraft is flying (section 8.1).
 - Flights with several legs show the leg being flown.
@@ -670,13 +714,13 @@ It is not affiliated with any of these projects, or with the makers of the dongl
 - You can add your own source of routes (section 8.4).
 - A tidier **Tools** page.
 
-### 16.2 Version 0.2
+### 16.3 Version 0.2
 
 - Feeds FlightAware and other aircraft sites, through their own feeder programs.
 - Sends ships to sites such as AISHub.
 - Step-by-step guide to a Raspberry Pi station (section 5.6).
 
-### 16.3 Version 0.1
+### 16.4 Version 0.1
 
 - First version: aircraft and ships on a live map, with tracks, details, filters and a table.
 - One dongle, taking turns if you want both, or two at once.
