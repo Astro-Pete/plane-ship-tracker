@@ -8,7 +8,7 @@ Live aircraft (ADS-B) and ships (AIS) on a map, from a cheap RTL-SDR dongle.
 - **Copy button** for the details of an aircraft or ship, to paste into another app.
 - **A more responsive page.** Only what has changed is redrawn, so that clicks register first time and selected text stays selected.
 - **Check for updates** in **Tools**, when you ask or once a day. The daily check is off unless you turn it on.
-- **Much finer message timing** for feeders, as a step towards MLAT. This is new and has not yet been proven with FlightAware.
+- **MLAT with FlightAware.** Messages are now timed finely enough for FlightAware to use your station to locate aircraft that do not send a position. It needs a dongle that only receives aircraft. The User Guide shows how to turn it on.
 - Automatic gain no longer interrupts reception when it makes a change.
 
 **Fixed in 0.3.1**
@@ -40,7 +40,7 @@ The User Guide (PDF) is inside each download and covers installing it step by st
 **First start:** Windows needs the WinUSB driver once. Linux and the Raspberry Pi need `./setup-linux.sh` once.
 The programs are not signed, so a Mac or Windows asks you to confirm the first time.
 
-**Known limits:** two dongles at once has been tested with one real dongle and a recording, not yet with two.
+**Tested with two dongles:** a FlightAware Pro Stick Plus on aircraft and a Nooelec NESDR SMArt v5 on ships, on a Raspberry Pi 4.
 Feeding has been tested with FlightAware (aircraft) and MarineTraffic (ships), but not yet with other sites.
 The Intel Mac version has not been tried on an Intel Mac.
 

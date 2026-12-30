@@ -2,7 +2,7 @@
 File: Plane and Ship Tracker User Guide.md
 Description: User guide for Plane and Ship Tracker (source of the PDF; tools/generate_user_guide_pdf.py builds it)
 Created: 2026-12-23 22:05 (UTC)
-Last modified: 2026-12-30 11:41 (UTC)
+Last modified: 2026-12-30 15:24 (UTC)
 Change log:
   2026-12-30 10:28 - Version 0.4: emergencies (7.6), history (7.7), turn lengths (11.1), MLAT (5.8)
   2026-12-28 11:52 - Version 0.3.1: ship feeding proven with MarineTraffic (5.7), checking a feed (14.4), version in Tools and download names
@@ -50,7 +50,7 @@ Any RTL-SDR dongle with an **R820T, R820T2, R860 or R828D** tuner should work.
 | Nooelec NESDR SMArt v5 | Yes, tested with aircraft and ships |
 | RTL-SDR Blog V3 and V4 | Should work |
 | FlightAware Pro Stick | Should work, best for aircraft |
-| FlightAware Pro Stick Plus | Aircraft only: its built-in filter blocks ships |
+| FlightAware Pro Stick Plus | Yes, tested. Aircraft only: its built-in filter blocks ships |
 | Nooelec NESDR XTR, and older sticks with E4000, FC0012, FC0013 or FC2580 tuners | No |
 | Airspy, HackRF, SDRplay and LimeSDR | No, these are not RTL-SDR dongles |
 
@@ -245,12 +245,12 @@ Stop there. **Do not install dump1090-fa**, which FlightAware's page goes on to:
 **7. Point PiAware at the tracker:**
 
 ```
-sudo piaware-config receiver-type other
-sudo piaware-config receiver-host 127.0.0.1
-sudo piaware-config receiver-port 30005
+sudo piaware-config receiver-type rtlsdr
 sudo piaware-config allow-mlat no
 sudo systemctl restart piaware
 ```
+
+This type reads from port 30005 on the same Pi, which is where the tracker sends. PiAware may call the tracker "dump1090" in places.
 
 **8. Check it.** After a minute or two, the card should show a connection and a rising number of messages. Then run:
 
@@ -268,7 +268,7 @@ https://flightaware.com/adsb/piaware/claim/YOUR-FEEDER-ID
 
 Keep that ID to yourself, as others could use it to claim your station or feed as you.
 
-**10. Finish on FlightAware.** In **My ADS-B**, set the antenna's position and height, and choose how much of it others can see.
+**10. Finish on FlightAware.** In **My ADS-B**, set the antenna's position and height, and choose how much of it others can see. **West of Greenwich, the longitude starts with a minus sign**, which is easy to miss: check that the pin lands on your roof.
 
 Everything starts again by itself after a restart or a power cut. **To use the dongle for something else**, pause the tracker, and start it again afterwards:
 
@@ -296,24 +296,36 @@ Feeding works on every system, but the normal app stops when you close its page,
 - **MLAT** has its own conditions: see section 5.8.
 - **On your home network**, an always-on or shared tracker also lets feeders on your other computers connect: use the tracker's address in place of `127.0.0.1`. Devices on the internet are refused.
 
-### 5.8 MLAT (Experimental)
+### 5.8 MLAT
 
 MLAT locates aircraft that do not send a position, by comparing the exact moment that several stations hear them. It needs:
 
 - **A dongle that only receives aircraft.** Taking turns breaks the timing, so leave MLAT off with one dongle on **Both**.
-- **Your antenna's exact position and height** in your FlightAware account.
+- **Your antenna's exact position and height** in your FlightAware account (step 10 of section 5.6).
+- **The receiver type `rtlsdr`** in PiAware (step 7). If you set up an earlier version with `other`, change it.
 - **Other stations nearby** that hear the same aircraft.
 
 To turn it on for PiAware:
 
 ```
 sudo piaware-config allow-mlat yes
+sudo piaware-config mlat-results-format "beast,listen,30105 ext_basestation,listen,30106"
 sudo systemctl restart piaware
 ```
 
-After a few minutes, `piaware-status` shows whether it is synchronised. If it is not, set it back to `no`; the normal feed is not affected.
+The second line stops PiAware filling its log with "Connection refused", as it looks for a program you do not have. Wait 20 minutes, then see how it is doing:
 
-*Version 0.4 times messages to well within what MLAT needs in tests with simulated signals, but this has not yet been proven with FlightAware.*
+```
+sudo grep "Server status" /var/log/piaware.log | tail -n 5
+```
+
+- **"synchronized with"** a number of receivers: it works. Your station's page on FlightAware shows MLAT in green.
+- **"clock unstable"**, or FlightAware saying that your timing is unreliable: check the position first. This shows what PiAware is using, and should be where your antenna is: `cat /var/cache/piaware/location.env`. Correct it in **My ADS-B**, restart PiAware and wait another 20 minutes. If it is right, check with `top` that the Pi is not too busy.
+- **"not synchronized with any nearby receivers"**: normal at first. If it lasts, there may be too few stations around you.
+
+If it will not work, set `allow-mlat` back to `no`. The normal feed is not affected either way.
+
+*Tested on a Raspberry Pi 4 with a FlightAware Pro Stick Plus on aircraft and a second dongle on ships.*
 
 ## 6. Getting Started
 
@@ -533,7 +545,7 @@ With two dongles plugged in, one receives aircraft and the other ships, all the 
 
 Dongles are told apart by serial number. Two with the same number still work, but they may change places when unplugged, so check that each has the right antenna.
 
-*Two dongles have been tested with one real dongle alongside a recording standing in for the second, but not yet with two real dongles.*
+*Tested on a Raspberry Pi 4 with a FlightAware Pro Stick Plus on aircraft and a Nooelec NESDR SMArt v5 on ships.*
 
 ## 12. Better Reception
 
@@ -765,7 +777,8 @@ It is not affiliated with any of these projects, or with the makers of the dongl
 - You can choose how long one dongle spends on aircraft and on ships (section 11.1).
 - A button to copy an aircraft's or ship's details (section 8), and a page that responds better to clicks.
 - A check for updates, on request or once a day (section 12.5).
-- Much finer message timing for feeders, for trying MLAT (section 5.8).
+- MLAT works with FlightAware, thanks to much finer message timing (section 5.8).
+- Two dongles at once have been tested with two real ones (section 11.2).
 - Automatic gain no longer interrupts reception when it makes a change.
 
 ### 16.2 Version 0.3.1

@@ -50,7 +50,8 @@ on your computer and shows them in your web browser. The decoders are its own, w
 
 ## What you need
 
-- **An RTL-SDR dongle** with an R820T, R820T2, R860 or R828D tuner. Tested with the Nooelec NESDR SMArt v5; the RTL-SDR
+- **An RTL-SDR dongle** with an R820T, R820T2, R860 or R828D tuner. Tested with the Nooelec NESDR SMArt v5 and,
+  for aircraft, the FlightAware Pro Stick Plus; the RTL-SDR
   Blog V3 and V4 should work too. Airspy, HackRF and SDRplay do not.
 - **An antenna.** A telescopic one does everything: about 6.5 cm for aircraft, 44 cm for ships, or 47 cm for both.
 - **For ships**, a spot within about 10 to 40 miles of them, with a clear view of the water.
