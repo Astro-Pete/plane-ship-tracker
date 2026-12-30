@@ -84,6 +84,8 @@
   #rail button[aria-current=page], #rail button[aria-expanded=true] { color: var(--accent); }
   #rail button[aria-current=page] svg, #rail button[aria-expanded=true] svg { background: var(--tint); }
   #rail .last { margin-top: auto; }
+  #rail button { position: relative; }
+  #rail .news::after { content: ''; position: absolute; top: 4px; left: calc(50% + 12px); width: 10px; height: 10px; border: 2px solid var(--panel); border-radius: 50%; background: var(--bad); }
 
   /* Side panel */
   aside { grid-area: side; min-height: 0; display: flex; flex-direction: column; background: var(--panel); border-right: 1px solid var(--line); }
@@ -201,8 +203,6 @@
 
   .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); align-items: start; gap: 12px; max-width: 1180px; margin: 0 auto; padding: 14px 14px 2px; }
   .card { display: grid; gap: 11px; min-width: 0; padding: 15px; border: 1px solid var(--line); border-radius: var(--round); background: var(--panel); box-shadow: var(--shadow); }
-  #version { margin: 0; padding: 0 14px 14px; color: var(--muted); text-align: center; }
-  #version a { color: var(--accent); }
   /* Tools: columns that each pack their own cards, so that a tall card leaves no gap beside it. */
   #tools { container-type: inline-size; }
   #tools .cards { grid-template-columns: 1fr; align-items: stretch; padding-bottom: 14px; }
@@ -419,8 +419,13 @@
       <p>Aircraft heard squawking 7700 (emergency), 7600 (radio failure) or 7500 (unlawful interference) for at least a second. Some are tests or mistakes.</p>
       <div class="scroll" id="emergencyList"></div>
       <div class="row"><a class="button" id="emergencyCsv" href="/emergencies.csv" download="emergencies.csv" hidden>Download as CSV</a><button type="button" class="button" id="clearEmergencies" hidden>Clear the log</button></div></section>
-  </div>
-    <p id="version"></p></div>
+    <section class="card wide"><h2 id="version">Version</h2>
+      <p>To update, download the new version and replace this one. Your settings are kept.</p>
+      <div class="row"><button type="button" class="button" id="checkRelease">Check for updates</button>
+        <a class="button" id="getRelease" target="_blank" rel="noopener">See the latest release</a>
+        <label class="switch">Check once a day<input type="checkbox" role="switch" id="dailyCheck" data-pref="updates"></label></div>
+      <p id="releaseText" role="status"></p></section>
+  </div></div>
   <div id="device" class="cover" hidden><div class="cards" id="deviceCards"></div></div>
   <section id="settings" class="closed" aria-label="Settings">
     <header><h2>Settings</h2><button type="button" class="round" id="closeSettings" aria-label="Close settings"><svg class="line" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
@@ -1481,7 +1486,7 @@ const ROUTE_TEXT = {
   adsbdb: 'adsbdb only. It lists more flights, but more of its routes are out of date.',
   custom: 'Only the source that you set up below.',
 };
-const prefs = { theme: 'auto', darkMap: true, tracks: true, names: true, home: true, rings: true, legend: true, hold: false, alarm: false, range: 30, routes: 'auto' };
+const prefs = { theme: 'auto', darkMap: true, tracks: true, names: true, home: true, rings: true, legend: true, hold: false, alarm: false, updates: false, range: 30, routes: 'auto' };
 try { Object.assign(prefs, JSON.parse(localStorage.getItem('preferences'))); } catch { /* Storage is unavailable or damaged. */ }
 if (!ROUTE_TEXT[prefs.routes]) prefs.routes = 'auto';
 const systemDark = matchMedia('(prefers-color-scheme: dark)');
@@ -1779,11 +1784,60 @@ function drawMeter(signal) {
 }
 
 // ---- Device page ----
+const RELEASES = 'https://github.com/Astro-Pete/plane-ship-tracker/releases/latest';
+const CHECK_EVERY_MS = 24 * 3600 * 1000, CHECK_AGAIN_MS = 3600 * 1000;
+let version = '', checking = false, checkFailed = '';
+let release = {}; // The latest one found, and when: {number, at}. Kept, so that a check is once a day however often the page is opened.
+try { release = JSON.parse(localStorage.getItem('release')) || {}; } catch { /* Storage is unavailable or damaged. */ }
+let tried = 0; // When an automatic check was last made.
+/** Above zero if version `a` is newer than `b`. */
+function newer(a, b) {
+  const [x, y] = [a, b].map(v => v.split('.').map(Number));
+  return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
+}
+async function checkRelease() {
+  if (checking) return;
+  checking = true;
+  tried = Date.now();
+  drawRelease();
+  try {
+    const r = await fetch('https://api.github.com/repos/Astro-Pete/plane-ship-tracker/releases/latest',
+      { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(15000) });
+    const number = r.ok && (await r.json()).tag_name?.match(/^v(\d+\.\d+\.\d+)$/)?.[1];
+    if (!number) throw 0;
+    release = { number, at: Date.now() };
+    checkFailed = '';
+    try { localStorage.setItem('release', JSON.stringify(release)); } catch { /* Lasts until the page closes. */ }
+  } catch {
+    checkFailed = 'Could not check. Is this device on the internet? Try again later.';
+  }
+  checking = false;
+  drawRelease();
+}
+function drawRelease() {
+  const difference = release.number ? newer(release.number, version) : 0, found = difference > 0;
+  $('checkRelease').disabled = checking;
+  setText($('releaseText'), checking ? 'Checking…' : checkFailed ? checkFailed : !release.number ? ''
+    : (found ? `Version ${release.number} is available.` : difference < 0 ? `You have a newer version than the latest release, ${release.number}.` : 'You have the latest version.')
+      + ` Checked ${new Date(release.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.`);
+  $('releaseText').className = checkFailed && !checking ? 'bad' : '';
+  setText($('getRelease'), found ? `Get version ${release.number}` : 'See the latest release');
+  $('getRelease').classList.toggle('main', found);
+  const tools = $('rail').querySelector('[value=tools]');
+  tools.classList.toggle('news', found);
+  setProperty(tools, 'title', found ? `Version ${release.number} is available` : '');
+}
+$('getRelease').href = RELEASES;
+$('checkRelease').onclick = checkRelease;
+$('dailyCheck').onchange = e => { setPref('updates', e.target.checked); tried = 0; };
 function drawVersion(data) {
-  const text = `Plane & Ship Tracker version ${data.version}. `;
-  if ($('version').firstChild?.textContent === text) return;
-  $('version').replaceChildren(text, element('a', { textContent: 'See the latest', target: '_blank', rel: 'noopener',
-    href: 'https://github.com/Astro-Pete/plane-ship-tracker/releases/latest' }));
+  if (version !== data.version) {
+    version = data.version;
+    setText($('version'), `Plane & Ship Tracker version ${version}`);
+    drawRelease();
+  }
+  const now = Date.now();
+  if (prefs.updates && !(now - release.at < CHECK_EVERY_MS) && now - tried > CHECK_AGAIN_MS) checkRelease();
 }
 
 // ---- Taking turns ----

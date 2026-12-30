@@ -2,7 +2,7 @@
 File: Plane and Ship Tracker User Guide.md
 Description: User guide for Plane and Ship Tracker (source of the PDF; tools/generate_user_guide_pdf.py builds it)
 Created: 2026-12-23 22:05 (UTC)
-Last modified: 2026-12-30 11:15 (UTC)
+Last modified: 2026-12-30 11:41 (UTC)
 Change log:
   2026-12-30 10:28 - Version 0.4: emergencies (7.6), history (7.7), turn lengths (11.1), MLAT (5.8)
   2026-12-28 11:52 - Version 0.3.1: ship feeding proven with MarineTraffic (5.7), checking a feed (14.4), version in Tools and download names
@@ -603,7 +603,7 @@ If it still overloads at low gain, move the antenna away from the transmitter th
 - **History** plays back the last day or more, or saves it as CSV (section 7.7).
 - **Emergencies** lists the aircraft heard squawking an emergency (section 7.6).
 - **Feed tracking sites** passes what you receive on to sites such as FlightAware (sections 5.6 and 5.7).
-- **The version** of the tracker that is running is at the bottom, with a link to the latest one.
+- **The version** that is running is at the bottom. **Check for updates** asks GitHub whether there is a newer one. Turn on **Check once a day** to have it look by itself while the page is open: a red dot appears on **Tools** when there is one. Each browser has its own switch. Nothing is downloaded or installed until you do it.
 
 ### 12.6 Tips and Tricks
 
@@ -676,6 +676,7 @@ The log is called **Plane and Ship Tracker.log**. Each start begins a new one an
 - **adsbdb.com** is sent the callsigns and addresses of the aircraft you receive, to look them up. **adsb.lol**, which serves the VRS routes, is sent the callsigns only, unless you choose adsbdb alone.
 - **FlightAware**, if you add a key, is sent the registration or callsign of the aircraft you click. **Your own source**, if you add one, is sent callsigns. Neither is sent your location.
 - **Ships** are never looked up.
+- **GitHub** is asked for the latest version only when you click **Check for updates**, or once a day if you turn that on. Like any website, it sees your internet address.
 - **The history** stays on the computer that runs the tracker (section 7.7). With `share`, others on your home network can see it and change it, like the other settings.
 - **Feeding is off** unless you turn it on. It passes on the messages you receive, but not your location (section 5.7).
 
@@ -763,6 +764,7 @@ It is not affiliated with any of these projects, or with the makers of the dongl
 - A history of the last day or more, to play back on the map or save as CSV (section 7.7).
 - You can choose how long one dongle spends on aircraft and on ships (section 11.1).
 - A button to copy an aircraft's or ship's details (section 8), and a page that responds better to clicks.
+- A check for updates, on request or once a day (section 12.5).
 - Much finer message timing for feeders, for trying MLAT (section 5.8).
 - Automatic gain no longer interrupts reception when it makes a change.
 
