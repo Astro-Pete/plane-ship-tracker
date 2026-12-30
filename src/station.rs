@@ -16,14 +16,11 @@ use crate::{aircraft, ships};
 pub struct Timing {
     /// How long a missing dongle keeps its job, so that a USB dropout does not retune the other one.
     pub grace: Duration,
-    /// How long one dongle spends on aircraft and then on ships, when doing both.
-    pub turns: [Duration; 2],
+    /// How long one dongle spends on aircraft and then on ships, instead of what the user chose.
+    pub turns: Option<[Duration; 2]>,
 }
 
-/// Aircraft send their position twice a second, so a short visit finds them all. Ships send
-/// theirs every few seconds to minutes, so need as much listening time as possible.
-pub const TIMING: Timing =
-    Timing { grace: Duration::from_secs(30), turns: [Duration::from_secs(10), Duration::from_secs(20)] };
+pub const TIMING: Timing = Timing { grace: Duration::from_secs(30), turns: None };
 const TICK: Duration = Duration::from_millis(500);
 const KINDS: [Mode; 2] = [Mode::Aircraft, Mode::Ships];
 
@@ -208,7 +205,7 @@ fn start(
     kind: Mode,
     key: String,
     clock: Instant,
-    turns: [Duration; 2],
+    turns: Option<[Duration; 2]>,
 ) -> Running {
     let stop = Arc::new(AtomicBool::new(false));
     let plan = Arc::new(Mutex::new(kind));
@@ -218,7 +215,14 @@ fn start(
 }
 
 /// Receives what the plan says until told to stop, taking turns if that is both.
-fn listen(hub: &Hub, dongles: &dyn Dongles, mut session: Session, turns: [Duration; 2]) {
+fn listen(hub: &Hub, dongles: &dyn Dongles, mut session: Session, fixed: Option<[Duration; 2]>) {
+    // Asked for throughout a turn, so that a change takes effect at once.
+    let turn_of = |kind: usize| {
+        fixed.map_or_else(|| {
+            let t = *hub.turns.lock().unwrap();
+            Duration::from_secs([t.aircraft, t.ships][kind])
+        }, |t| t[kind])
+    };
     let mut tunings = [aircraft::tuning(Gain::Max, 0), ships::tuning(Gain::Max, 0)];
     for (tuning, control) in tunings.iter_mut().zip(&hub.gains) {
         tuning.control = Some(control.clone());
@@ -239,10 +243,11 @@ fn listen(hub: &Hub, dongles: &dyn Dongles, mut session: Session, turns: [Durati
             source = dongles.retune(source, &session.name, &tunings[tuned as usize]);
         }
         *hub.turn.lock().unwrap() = both.then_some(KINDS[ships_next as usize]);
-        let turn = both.then_some(turns[ships_next as usize]);
+        let length = || both.then(|| turn_of(ships_next as usize));
+        hub.aircraft.lock().unwrap().away_s = if both { turn_of(1).as_secs_f64() } else { 0.0 };
         // While taking turns, the kind not being received still ages and expires.
         source = if ships_next {
-            let finished = session.receive(source, boats, turn, |mut u| {
+            let finished = session.receive(source, boats, length, |mut u| {
                 let mut tracker = hub.ships.lock().unwrap();
                 u.frames.retain(|f| tracker.accept(f));
                 tracker.expire(u.now);
@@ -260,12 +265,13 @@ fn listen(hub: &Hub, dongles: &dyn Dongles, mut session: Session, turns: [Durati
             boats = demod;
             idle
         } else {
-            let finished = session.receive(source, planes, turn, |u| {
+            let finished = session.receive(source, planes, length, |u| {
                 hub.feeds.aircraft(&u.frames);
                 let mut tracker = hub.aircraft.lock().unwrap();
                 u.frames.iter().for_each(|f| drop(tracker.update(f)));
                 tracker.expire(u.now);
                 tracker.problem = u.problem.clone();
+                hub.emergencies.lock().unwrap().check(&tracker);
                 drop(tracker);
                 if both {
                     let mut other = hub.ships.lock().unwrap();
@@ -306,18 +312,20 @@ impl Session {
         &mut self,
         source: Source,
         mut demod: D,
-        length: Option<Duration>,
+        length: impl Fn() -> Option<Duration>,
         mut apply: impl FnMut(Update<D>),
     ) -> Option<(Source, D)> {
         let now = self.clock.elapsed().as_secs_f64();
         let mode = self.planned();
         demod.skip((now - demod.now()).max(0.0));
-        let end = length.map_or(f64::INFINITY, |l| now + l.as_secs_f64());
-        let (updates, worker) = receiver::start(source, demod, Recorder::none(), end);
+        let over = |at: f64| length().is_some_and(|l| at >= now + l.as_secs_f64());
+        let (updates, worker) = receiver::start(source, demod, Recorder::none(), f64::INFINITY);
         // Updates keep coming even without a dongle, so `stop` is noticed within a few seconds.
         for update in &updates {
+            let mut done = false;
             match update {
                 Ok(u) => {
+                    done = over(u.now);
                     if u.problem != self.problem {
                         self.problem = u.problem.clone();
                         note(format_args!("{}: {}", self.name, self.problem.as_deref().unwrap_or("connected")));
@@ -326,7 +334,7 @@ impl Session {
                 }
                 Err(e) => note(format_args!("{}: {e:#}", self.name)),
             }
-            if self.stop.load(Ordering::Relaxed) || self.planned() != mode {
+            if done || self.stop.load(Ordering::Relaxed) || self.planned() != mode {
                 break;
             }
         }
@@ -408,7 +416,7 @@ mod tests {
         let worker = {
             let (hub, dongles, going) = (hub.clone(), dongles.clone(), going.clone());
             thread::spawn(move || {
-                let timing = Timing { grace: Duration::from_secs(2), turns: [Duration::from_millis(600); 2] };
+                let timing = Timing { grace: Duration::from_secs(2), turns: Some([Duration::from_millis(600); 2]) };
                 run(&hub, dongles, timing, || going.load(Ordering::Relaxed))
             })
         };

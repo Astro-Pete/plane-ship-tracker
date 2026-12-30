@@ -127,6 +127,17 @@
   .plane, .home { background: none; border: 0; }
   .plane svg, .home svg { display: block; width: 100%; height: 100%; overflow: visible; }
   .plane.stale { opacity: .45; }
+  /* Squawking 7700. */
+  .plane.alarm { opacity: 1; }
+  .plane.alarm::before, .plane.alarm::after { content: ''; position: absolute; inset: -10px; border: 3px solid #e0102f; border-radius: 50%; pointer-events: none; }
+  .plane.alarm::after { animation: pulse 1.4s ease-out infinite; }
+  @keyframes pulse { from { transform: scale(1); opacity: 1; } to { transform: scale(2.1); opacity: 0; } }
+  #alarm { position: absolute; z-index: 3600; top: 14px; left: 50%; translate: -50%; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; justify-content: center;
+    width: max-content; max-width: calc(100% - 24px); padding: 8px 10px 8px 16px; border-radius: 20px; background: #c00d2a; color: #fff; font-weight: 600; box-shadow: var(--shadow); }
+  #alarm[hidden] { display: none; }
+  #alarm button { min-height: 30px; padding: 2px 12px; border: 1px solid #fff9; border-radius: 15px; background: none; color: #fff; font-weight: 600; }
+  #alarm button:focus-visible { outline-color: #fff; }
+  #alarm:not([hidden]) ~ #hint { top: 74px; }
   .plane.estimated { opacity: .7; }
   .plane.selected svg { filter: drop-shadow(0 0 4px #000); }
   .home svg { filter: drop-shadow(0 1px 2px #0008); }
@@ -194,6 +205,12 @@
     .column:last-child { grid-column: auto; flex-direction: column; }
     .column:last-child > .card:first-child { flex: none; }
   }
+  .card.wide { grid-column: 1 / -1; }
+  .card .scroll { max-height: 320px; overflow: auto; }
+  #emergencyList td:nth-child(n) { text-align: left; white-space: nowrap; }
+  #emergencyList th:nth-child(n) { text-align: left; }
+  .card .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; }
+  a.button { display: inline-flex; align-items: center; text-decoration: none; }
   .card p { margin: 0; color: var(--muted); }
   .card .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .card label { display: grid; gap: 4px; color: var(--muted); }
@@ -249,7 +266,7 @@
   .switch input::before { content: ''; display: block; width: 18px; height: 18px; margin: 3px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px #0005; transition: translate .15s; }
   .switch input:checked { background: var(--accent); }
   .switch input:checked::before { translate: 18px; }
-  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } .plane.alarm::after { animation: none; } }
 
   @media (max-width: 900px) { #brand { display: none; } #signalPanels.two { grid-template-columns: 1fr; height: auto; } #signalPanels.two .band { height: 440px; } }
   @media (max-width: 700px) {
@@ -314,6 +331,12 @@
     <section class="card"><h2>My location</h2>
       <p id="locationText"></p>
       <div class="row"><button type="button" class="button main" id="place">Set my location</button><button type="button" class="button" id="forget" hidden>Remove</button></div></section>
+    <section class="card" id="turnsCard" hidden><h2>Taking turns</h2>
+      <p>How long one dongle listens for each when set to Both.</p>
+      <div class="pair"><label>Aircraft, seconds <input id="turnAircraft" type="number" min="5" max="300" step="1"></label>
+        <label>Ships, seconds <input id="turnShips" type="number" min="5" max="300" step="1"></label></div>
+      <div class="row"><button type="button" class="button main" id="saveTurns">Save</button><button type="button" class="button" id="usualTurns">Use 10 and 20</button></div>
+      <p id="turnsText" role="status"></p></section>
     <section class="card" id="aero" hidden><h2>FlightAware flights</h2>
       <p>Click an aircraft to look up the flight it is really making. This needs your own AeroAPI key. FlightAware gives $5 of use a month free, or $10 if you feed it, and charges for any more.</p>
       <label>AeroAPI key <input id="aeroKey" type="password" autocomplete="new-password" maxlength="200"></label>
@@ -359,6 +382,10 @@
       <div class="row"><button type="button" class="button" id="saveFeed">Save</button></div>
       <p id="feedShipsText" role="status"></p></section>
     </div>
+    <section class="card wide"><h2>Emergencies</h2>
+      <p>Aircraft heard squawking 7700 (emergency), 7600 (radio failure) or 7500 (unlawful interference) for at least a second. Some are tests or mistakes.</p>
+      <div class="scroll" id="emergencyList"></div>
+      <div class="row"><a class="button" id="emergencyCsv" href="/emergencies.csv" download="emergencies.csv" hidden>Download as CSV</a><button type="button" class="button" id="clearEmergencies" hidden>Clear the log</button></div></section>
   </div>
     <p id="version"></p></div>
   <div id="device" class="cover" hidden><div class="cards" id="deviceCards"></div></div>
@@ -373,9 +400,12 @@
     <label class="switch">My location<input type="checkbox" role="switch" data-pref="home"></label>
     <label class="switch">Range rings<input type="checkbox" role="switch" data-pref="rings"></label>
     <label class="switch">Colour key<input type="checkbox" role="switch" data-pref="legend"></label>
+    <h3 class="caps">Emergencies (squawk 7700)</h3>
+    <label class="switch">Sound an alarm<input type="checkbox" role="switch" data-pref="alarm"></label>
     <h3 class="caps">Signal meter</h3>
     <label class="switch">Hold peaks for 10 seconds<input type="checkbox" role="switch" data-pref="hold"></label>
   </section>
+  <div id="alarm" role="alert" hidden><span></span><button type="button" id="showAlarm">Show</button><button type="button" id="dismissAlarm">Dismiss</button></div>
   <div id="hint" role="status" hidden></div>
 </main>
 <script>
@@ -622,10 +652,10 @@ function drawPlane(a, show) {
   p.line.setStyle({ color: colour(a), weight: isSelected ? 4 : 2 });
   p.guess.setStyle({ color: colour(a) });
   p.marker.setTooltipContent(name(a));
-  p.marker.setZIndexOffset(isSelected ? 1000 : 0);
+  p.marker.setZIndexOffset(a.alert === '7700' ? 2000 : isSelected ? 1000 : 0);
   p.marker.getElement()?.setAttribute('title', name(a));
   p.marker.getTooltip().getElement()?.classList.toggle('chosen', isSelected);
-  const classes = 'plane' + (a.position_age > staleAfter(a) ? ' stale' : '') + (guess ? ' estimated' : '') + (isSelected ? ' selected' : '');
+  const classes = 'plane' + (a.position_age > staleAfter(a) ? ' stale' : '') + (guess ? ' estimated' : '') + (isSelected ? ' selected' : '') + (a.alert === '7700' ? ' alarm' : '');
   const kind = shapeOf(a), size = kind.size || 30, heading = direction(a);
   // Without a heading, a circle avoids suggesting a direction.
   const shape = kind.upright ? kind.draw(colour(a)) : heading == null ? CIRCLE(colour(a)) :
@@ -1190,7 +1220,7 @@ function drawDetails() {
     ...routeFacts(route),
     ...airframeFacts(a, airframe),
     ['ICAO address', a.id],
-    ['Squawk', (a.squawk || '–') + (a.emergency ? ' (emergency)' : '')],
+    ['Squawk', (a.squawk || '–') + (a.emergency ? ` (${SQUAWKS[a.squawk] || 'emergency'})` : '')],
     ['Altitude', altitude(a)],
     ['Climb', a.vertical_fpm == null ? '–' : number(a.vertical_fpm) + ' ft/min'],
     [a.airspeed ? 'Airspeed' : 'Ground speed', a.speed_kt == null ? '–' : number(a.speed_kt) + ' kt'],
@@ -1321,7 +1351,7 @@ const ROUTE_TEXT = {
   adsbdb: 'adsbdb only. It lists more flights, but more of its routes are out of date.',
   custom: 'Only the source that you set up below.',
 };
-const prefs = { theme: 'auto', darkMap: true, tracks: true, names: true, home: true, rings: true, legend: true, hold: false, range: 30, routes: 'auto' };
+const prefs = { theme: 'auto', darkMap: true, tracks: true, names: true, home: true, rings: true, legend: true, hold: false, alarm: false, range: 30, routes: 'auto' };
 try { Object.assign(prefs, JSON.parse(localStorage.getItem('preferences'))); } catch { /* Storage is unavailable or damaged. */ }
 if (!ROUTE_TEXT[prefs.routes]) prefs.routes = 'auto';
 const systemDark = matchMedia('(prefers-color-scheme: dark)');
@@ -1355,7 +1385,11 @@ systemDark.onchange = applyPrefs;
 $('theme').onclick = () => setPref('theme', isDark() ? 'light' : 'dark');
 $('routeSource').onclick = e => { if (e.target.value) { setPref('routes', e.target.value); render(); } };
 $('themes').onclick = e => e.target.value && setPref('theme', e.target.value);
-$('settings').onchange = e => e.target.dataset.pref && setPref(e.target.dataset.pref, e.target.checked);
+$('settings').onchange = e => {
+  if (!e.target.dataset.pref) return;
+  setPref(e.target.dataset.pref, e.target.checked);
+  if (e.target.dataset.pref === 'alarm' && e.target.checked) soundAlarm(); // Lets you hear it, and lets the browser play it later.
+};
 $('range').oninput = e => setPref('range', +e.target.value);
 
 // ---- Views ----
@@ -1621,6 +1655,94 @@ function drawVersion(data) {
     href: 'https://github.com/Astro-Pete/plane-ship-tracker/releases/latest' }));
 }
 
+// ---- Taking turns ----
+const USUAL_TURNS = { aircraft: 10, ships: 20 };
+let savedTurns = '';
+function drawTurns(data) {
+  const t = data.turns;
+  $('turnsCard').hidden = !t;
+  if (!t) return;
+  // Leave anything being typed alone.
+  if (JSON.stringify(t) !== savedTurns) {
+    savedTurns = JSON.stringify(t);
+    [$('turnAircraft').value, $('turnShips').value] = [t.aircraft, t.ships];
+  }
+  if ($('turnsText').className) return; // An error stays until the next try.
+  const share = Math.round(100 * t.aircraft / (t.aircraft + t.ships));
+  const text = data.dongles ? 'Not needed now: each has its own dongle.' : `Aircraft get ${share}% of the time and ships ${100 - share}%.`
+    + (t.ships > ESTIMATE_S ? ' Aircraft positions are only estimated for the first minute of the ships\' turn.' : '');
+  if ($('turnsText').textContent !== text) $('turnsText').textContent = text;
+}
+async function saveTurns(turns) {
+  $('turnsText').className = '';
+  try {
+    await send('/api/turns', turns);
+    savedTurns = '';
+    drawTurns(await get('/api/state'));
+  } catch (error) {
+    $('turnsText').className = 'bad';
+    $('turnsText').textContent = 'Not saved: ' + error.message + '.';
+  }
+}
+$('saveTurns').onclick = () => saveTurns({ aircraft: +$('turnAircraft').value, ships: +$('turnShips').value });
+$('usualTurns').onclick = () => saveTurns(USUAL_TURNS);
+
+// ---- Emergencies ----
+const SQUAWKS = { 7700: 'emergency', 7600: 'radio failure', 7500: 'unlawful interference' };
+const ALARM_EVERY_S = 10;
+const dismissed = new Set();
+let alarms = [], alarmed = 0, logged = null, sound = null;
+function soundAlarm() {
+  try {
+    sound ||= new AudioContext();
+    sound.resume();
+    const volume = new GainNode(sound, { gain: .25 });
+    volume.connect(sound.destination);
+    [880, 660, 880, 660].forEach((frequency, i) => {
+      const tone = new OscillatorNode(sound, { type: 'square', frequency }), at = sound.currentTime + i * .22;
+      tone.connect(volume);
+      tone.start(at);
+      tone.stop(at + .18);
+    });
+  } catch { /* This browser cannot play it. */ }
+}
+// Browsers only allow sound once the page has been clicked.
+document.addEventListener('pointerdown', () => { if (prefs.alarm) (sound ||= new AudioContext()).resume(); });
+function drawAlarm(data) {
+  const now = data.alerts.filter(a => a.squawk === '7700');
+  for (const id of dismissed) if (!now.some(a => a.id === id)) dismissed.delete(id);
+  alarms = now.filter(a => !dismissed.has(a.id));
+  $('alarm').hidden = !alarms.length;
+  if (alarms.length) {
+    const names = alarms.map(a => a.callsign || a.id).join(', ');
+    const silent = prefs.alarm && sound?.state !== 'running' ? ' Click anywhere for the sound.' : '';
+    const text = `Emergency: ${names} squawking 7700.${silent}`, label = $('alarm').firstChild;
+    if (label.textContent !== text) label.textContent = text;
+    $('showAlarm').hidden = !latest.some(a => a.id === alarms[0].id);
+    if (prefs.alarm && Date.now() - alarmed >= ALARM_EVERY_S * 1000) { alarmed = Date.now(); soundAlarm(); }
+  } else alarmed = 0;
+  if (data.emergencies !== logged || alarms.length && view === 'tools') { logged = data.emergencies; drawEmergencies(); }
+}
+$('showAlarm').onclick = () => { show('map'); if (alarms.length) select(alarms[0].id, true); };
+$('dismissAlarm').onclick = () => { alarms.forEach(a => dismissed.add(a.id)); $('alarm').hidden = true; };
+async function drawEmergencies() {
+  let list;
+  try { list = await get('/api/emergencies'); } catch { logged = null; return; }
+  $('emergencyCsv').hidden = $('clearEmergencies').hidden = !list.length;
+  if (!list.length) return $('emergencyList').replaceChildren(element('p', { textContent: 'None heard yet.' }));
+  const time = t => new Date(t * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const lasted = s => s < 60 ? s + ' s' : Math.round(s / 60) + ' min';
+  const line = e => element('tr', {}, ...[time(e.first), lasted(e.last - e.first), `${e.squawk}, ${SQUAWKS[e.squawk]}`, e.callsign || '–', e.id,
+    e.altitude_ft == null ? '–' : number(e.altitude_ft) + ' ft', e.position ? e.position.map(v => v.toFixed(3)).join(', ') : '–'].map(textContent => element('td', { textContent })));
+  $('emergencyList').replaceChildren(element('table', {},
+    element('thead', {}, element('tr', {}, ...['First heard', 'Lasted', 'Squawk', 'Callsign', 'ICAO', 'Altitude', 'Position'].map(textContent => element('th', { textContent })))),
+    element('tbody', {}, ...list.reverse().map(line))));
+}
+$('clearEmergencies').onclick = async () => {
+  if (!confirm('Clear the log of emergencies? This cannot be undone.')) return;
+  try { await send('/api/emergencies', null); logged = null; } catch (error) { complain('Could not clear the log: ' + error.message); }
+};
+
 function drawDevice(data) {
   const { aircraft, ships } = data.receiving, two = aircraft && ships && aircraft !== ships;
   const facts = pairs => element('dl', { className: 'facts' }, ...pairs.flatMap(([k, v]) => [element('dt', { textContent: k }), element('dd', { textContent: v })]));
@@ -1844,6 +1966,8 @@ async function update() {
     drawReceiver(data.receiver);
     frame(data);
     render();
+    drawTurns(data);
+    drawAlarm(data);
     if (needTrails) { await loadTrails(); needTrails = false; render(); }
     const stalled = Date.now() - lastChange > 5000;
     $('status').className = data.problem || stalled ? 'lost' : '';

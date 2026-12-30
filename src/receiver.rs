@@ -56,6 +56,10 @@ pub fn start<D: Demodulate>(
             let step = (|| {
                 let Some(iq) = chunk? else { return Ok(None) };
                 recorder.write(&iq)?;
+                let gap = source.take_gap();
+                if gap > 0.0 {
+                    demod.skip(gap);
+                }
                 let frames = demod.process(&iq);
                 Ok(Some(Update {
                     frames,

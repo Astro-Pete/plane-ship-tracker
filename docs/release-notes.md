@@ -1,5 +1,12 @@
 Live aircraft (ADS-B) and ships (AIS) on a map, from a cheap RTL-SDR dongle.
 
+**New in 0.4**
+- **Emergency alerts.** An aircraft squawking 7700 gets a pulsing red ring on the map and a banner, and an alarm sound if you turn it on in **Settings**.
+- **Emergency log.** Squawks 7700, 7600 and 7500 are kept in **Tools**, across restarts, and download as a CSV file.
+- **Choose the turns.** With one dongle on **Both**, set how long it listens for aircraft and for ships, from 5 to 300 seconds each.
+- **Much finer message timing** for feeders, as a step towards MLAT. This is new and has not yet been proven with FlightAware.
+- Automatic gain no longer interrupts reception when it makes a change.
+
 **Fixed in 0.3.1**
 - If you send ships to a tracking site, please update. Now and then, radio noise passed the checksum by chance and was sent on as a ship message. Now only what the map would believe is sent.
 - Sending ships has now been tested with MarineTraffic. The User Guide shows how to check what is being sent.
@@ -19,10 +26,10 @@ On Linux or a Raspberry Pi, run `./setup-linux.sh` again, with `--always-on` if 
 
 | Your computer | Download |
 |---|---|
-| Mac, Apple silicon or Intel | `plane-ship-tracker-macos-v0.3.1.zip` |
-| Windows 10 or 11, 64-bit | `plane-ship-tracker-windows-x64-v0.3.1.zip` |
-| Linux, 64-bit Intel or AMD | `plane-ship-tracker-linux-x86_64-v0.3.1.tar.gz` |
-| Raspberry Pi 4 or 5, 64-bit system | `plane-ship-tracker-raspberry-pi-v0.3.1.tar.gz` |
+| Mac, Apple silicon or Intel | `plane-ship-tracker-macos-v0.4.0.zip` |
+| Windows 10 or 11, 64-bit | `plane-ship-tracker-windows-x64-v0.4.0.zip` |
+| Linux, 64-bit Intel or AMD | `plane-ship-tracker-linux-x86_64-v0.4.0.tar.gz` |
+| Raspberry Pi 4 or 5, 64-bit system | `plane-ship-tracker-raspberry-pi-v0.4.0.tar.gz` |
 
 The User Guide (PDF) is inside each download and covers installing it step by step.
 

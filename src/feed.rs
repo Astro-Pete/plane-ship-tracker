@@ -264,7 +264,7 @@ fn look_up(to: &str) -> Result<SocketAddr, String> {
 /// One message in the Beast binary format: its length type, a 12 MHz clock, the signal
 /// strength and the message. Any 0x1A after the first two bytes is sent twice.
 fn beast(frame: &aircraft::message::Frame) -> Vec<u8> {
-    let ticks = (frame.time * 12e6) as u64;
+    let ticks = (frame.time * 12e6).round() as u64;
     let strength = (10f32.powf(frame.rssi_dbfs / 20.0) * 255.0).round().clamp(1.0, 255.0) as u8;
     let mut out = vec![0x1A, if frame.bytes.len() == 7 { b'2' } else { b'3' }];
     for &b in ticks.to_be_bytes()[2..].iter().chain([&strength]).chain(&frame.bytes) {
@@ -324,7 +324,7 @@ mod tests {
     #[test]
     fn beast_message() {
         // 26/12e6 s puts 0x1A in the clock, which must be doubled. -20 dBFS is a tenth of 255.
-        let sent = beast(&frame("8D4840D6202CC371C32CE0576098", 26.5 / 12e6));
+        let sent = beast(&frame("8D4840D6202CC371C32CE0576098", 26.0 / 12e6));
         assert_eq!(sent, [hex("1A33"), hex("00000000001A1A"), hex("1A1A"), hex("8D4840D6202CC371C32CE0576098")].concat());
         assert_eq!(beast(&frame("5D4840D6000000", 1.0))[..8], hex("1A32000000B71B00"));
     }

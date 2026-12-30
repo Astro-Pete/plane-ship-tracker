@@ -12,11 +12,12 @@ use tiny_http::{Header, Method, Request, Response, Server};
 use crate::access::Access;
 use crate::aircraft::cpr::LatLon;
 use crate::aircraft;
+use crate::emergencies::Emergencies;
 use crate::feed::{BEAST_PORT, FeedChoice, Feeds};
 use crate::presence::Presence;
 use crate::gain::GainControl;
 use crate::lookup::{Lookups, is_callsign};
-use crate::settings::{self, Jobs, Mode, Settings};
+use crate::settings::{self, Jobs, Mode, Settings, Turns};
 use crate::ships;
 use crate::spectrum::Monitor;
 
@@ -42,6 +43,9 @@ pub struct Hub {
     pub receiving: Mutex<Jobs>,
     /// What a dongle that is taking turns is receiving at the moment.
     pub turn: Mutex<Option<Mode>>,
+    /// How long a dongle doing both spends on each.
+    pub turns: Mutex<Turns>,
+    pub emergencies: Mutex<Emergencies>,
     /// The signal on each band.
     pub aircraft_signal: Arc<Monitor>,
     pub ships_signal: Arc<Monitor>,
@@ -64,6 +68,8 @@ impl Hub {
             jobs: Mutex::new(settings.load_jobs()),
             receiving: Mutex::default(),
             turn: Mutex::default(),
+            turns: Mutex::new(settings.load_turns()),
+            emergencies: Mutex::new(Emergencies::new(settings.clone())),
             aircraft_signal: Arc::new(aircraft::monitor()),
             ships_signal: Arc::new(ships::monitor()),
             gains: settings.load_gains().map(|g| Arc::new(GainControl::new(g))),
@@ -109,6 +115,11 @@ impl Hub {
         self.settings.save_feed(&choice)?;
         self.feeds.choose(choice);
         Ok(())
+    }
+
+    fn set_turns(&self, turns: Turns) -> Result<()> {
+        *self.turns.lock().unwrap() = turns;
+        self.settings.save_turns(turns)
     }
 
     fn set_receiver(&self, receiver: Option<LatLon>) {
@@ -216,6 +227,13 @@ fn change(hub: &Hub, url: &str, content_type: &str, body: &str) -> Reply {
                 _ => return (400, "text/plain", "Invalid gain".into()),
             }
         }
+        // Seconds, for example {"aircraft": 10, "ships": 20}
+        ("/api/turns", Ok(v)) if hub.switchable => match Turns::parse(&v) {
+            Some(turns) => hub.set_turns(turns),
+            None => return (400, "text/plain", "each must be a whole number of seconds from 5 to 300".into()),
+        },
+        // Forgets them all.
+        ("/api/emergencies", Ok(Value::Null)) if hub.switchable => hub.emergencies.lock().unwrap().clear(),
         // For example {"aircraft": true, "ships": ["host:port"]}
         ("/api/feed", Ok(v)) if hub.switchable => match FeedChoice::parse(&v) {
             Some(choice) => hub.set_feed(choice),
@@ -257,6 +275,8 @@ fn respond(hub: &Hub, url: &str) -> Reply {
         "/api/identity" => (200, "text/plain", IDENTITY.into()),
         "/api/state" => (200, JSON, state(hub).to_string()),
         "/api/spectrum" => (200, JSON, spectrum(hub, url).to_string()),
+        "/api/emergencies" => (200, JSON, hub.emergencies.lock().unwrap().list().to_string()),
+        "/emergencies.csv" => (200, "text/csv; charset=utf-8", hub.emergencies.lock().unwrap().csv()),
         "/api/trails" => (200, JSON, trails(hub).to_string()),
         _ => (404, "text/plain", "Not found".into()),
     }
@@ -316,6 +336,10 @@ fn state(hub: &Hub) -> Value {
         "receiving": { "aircraft": receiving.aircraft, "ships": receiving.ships },
         // What one dongle is receiving at the moment, if it is taking turns.
         "turn": hub.turn.lock().unwrap().map(Mode::name),
+        "turns": hub.switchable.then(|| hub.turns.lock().unwrap().to_json()),
+        // Whatever is being viewed.
+        "alerts": alerts(&hub.aircraft.lock().unwrap()),
+        "emergencies": hub.emergencies.lock().unwrap().count(),
         "signal": { "aircraft": hub.aircraft_signal.summary(), "ships": hub.ships_signal.summary() },
         // The steps are empty until a dongle has been opened.
         "gain": { "aircraft": gain(&hub.gains[0]), "ships": gain(&hub.gains[1]) },
@@ -326,6 +350,14 @@ fn state(hub: &Hub) -> Value {
         "receiver": receiver.map(|r| [r.lat, r.lon]),
         "items": items,
     })
+}
+
+/// Aircraft with an emergency squawk now.
+fn alerts(tracker: &aircraft::tracker::Tracker) -> Vec<Value> {
+    let alert = |a: &aircraft::tracker::Aircraft| {
+        Some(json!({ "id": format!("{:06X}", a.icao), "callsign": a.callsign, "squawk": a.alert()? }))
+    };
+    tracker.confirmed().filter_map(alert).collect()
 }
 
 fn aircraft_list(tracker: &aircraft::tracker::Tracker) -> Vec<Value> {
@@ -340,6 +372,7 @@ fn aircraft_list(tracker: &aircraft::tracker::Tracker) -> Vec<Value> {
                 "category": a.category,
                 "squawk": a.squawk,
                 "emergency": a.emergency,
+                "alert": a.alert(),
                 "altitude_ft": a.altitude_ft,
                 "on_ground": a.on_ground,
                 "speed_kt": a.speed_kt,
@@ -485,6 +518,24 @@ mod tests {
         assert_eq!(change(&h, "/api/flight", JSON, r#"{"id":"40621D"}"#).0, 404);
         assert_eq!(change(&h, "/api/lookups", JSON, "{}").0, 404);
         assert!(get(&h, "/api/state")["lookups"].is_null());
+    }
+
+    #[test]
+    fn turns_are_changed_and_saved() {
+        let mut h = hub("turns");
+        assert_eq!(get(&h, "/api/state")["turns"], json!({ "aircraft": 10, "ships": 20 }));
+        let post = |h: &Hub, body| change(h, "/api/turns", JSON, body).0;
+        assert_eq!(post(&h, r#"{"aircraft":60,"ships":15}"#), 200);
+        assert_eq!(h.settings.load_turns(), Turns { aircraft: 60, ships: 15 });
+        for bad in [r#"{"aircraft":4,"ships":15}"#, r#"{"aircraft":10}"#, r#"{"aircraft":10,"ships":301}"#, "null"] {
+            assert_eq!(post(&h, bad), 400, "{bad}");
+        }
+        assert_eq!(get(&h, "/api/state")["alerts"], json!([]));
+        assert_eq!(get(&h, "/api/emergencies"), json!([]));
+        assert!(respond(&h, "/emergencies.csv").2.starts_with("first_heard_utc,"));
+        h.switchable = false;
+        assert_eq!(post(&h, r#"{"aircraft":60,"ships":15}"#), 404);
+        assert_eq!(change(&h, "/api/emergencies", JSON, "null").0, 404);
     }
 
     #[test]

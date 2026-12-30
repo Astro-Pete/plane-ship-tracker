@@ -33,6 +33,9 @@ pub struct Aircraft {
     pub category: Option<String>,
     pub squawk: Option<String>,
     pub emergency: bool,
+    /// When the present squawk was first and last heard.
+    squawk_since: f64,
+    pub squawk_time: f64,
     pub altitude_ft: Option<i32>,
     pub on_ground: bool,
     pub speed_kt: Option<f64>,
@@ -56,6 +59,8 @@ pub struct Tracker {
     aircraft: HashMap<u32, Aircraft>,
     receiver: Option<LatLon>,
     expiry_s: f64,
+    /// Added to the expiry while the dongle regularly spends this long on something else.
+    pub away_s: f64,
     /// Stream time of the latest update.
     now: f64,
     /// Why no signal is arriving, if something is wrong.
@@ -64,7 +69,7 @@ pub struct Tracker {
 
 impl Tracker {
     pub fn new(receiver: Option<LatLon>, expiry_s: f64) -> Self {
-        Self { aircraft: HashMap::new(), receiver, expiry_s, now: 0.0, problem: None }
+        Self { aircraft: HashMap::new(), receiver, expiry_s, away_s: 0.0, now: 0.0, problem: None }
     }
 
     pub fn update(&mut self, frame: &Frame) -> (Message, &Aircraft) {
@@ -116,10 +121,10 @@ impl Tracker {
                 a.vertical_fpm = vertical_fpm.or(a.vertical_fpm);
             }
             Message::Status { squawk, emergency } => {
-                a.set_squawk(squawk);
+                a.set_squawk(squawk, frame.time);
                 a.emergency |= *emergency != 0;
             }
-            Message::Squawk { squawk } => a.set_squawk(squawk),
+            Message::Squawk { squawk } => a.set_squawk(squawk, frame.time),
             Message::Altitude { altitude_ft } => {
                 if altitude_ft.is_some() && !a.on_ground {
                     a.altitude_ft = *altitude_ft;
@@ -132,7 +137,7 @@ impl Tracker {
 
     pub fn expire(&mut self, now: f64) {
         self.now = now;
-        let ttl = self.expiry_s;
+        let ttl = self.expiry_s + self.away_s;
         self.aircraft.retain(|_, a| now - a.last_seen < ttl);
     }
 
@@ -159,7 +164,18 @@ impl Tracker {
 }
 
 impl Aircraft {
-    fn set_squawk(&mut self, squawk: &str) {
+    /// An emergency squawk that has lasted at least a second. Briefer ones are usually a pilot
+    /// passing through on the way to another code.
+    pub fn alert(&self) -> Option<&str> {
+        let lasted = self.squawk_time - self.squawk_since >= 1.0;
+        self.squawk.as_deref().filter(|s| lasted && matches!(*s, "7500" | "7600" | "7700"))
+    }
+
+    fn set_squawk(&mut self, squawk: &str, time: f64) {
+        if self.squawk.as_deref() != Some(squawk) {
+            self.squawk_since = time;
+        }
+        self.squawk_time = time;
         self.emergency = matches!(squawk, "7500" | "7600" | "7700");
         self.squawk = Some(squawk.to_string());
     }

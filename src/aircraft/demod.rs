@@ -84,7 +84,7 @@ impl Demodulate for Demodulator {
     type Stats = Stats;
 
     fn skip(&mut self, seconds: f64) {
-        let samples = (seconds * SAMPLE_RATE_HZ as f64) as u64;
+        let samples = (seconds * SAMPLE_RATE_HZ as f64).round() as u64;
         self.base += self.mag.len() as u64 + samples;
         self.stats.samples += samples;
         self.mag.clear();
@@ -131,7 +131,7 @@ impl Demodulate for Demodulator {
             frames.push(Frame {
                 icao: s.icao,
                 bytes: s.bytes[..s.len].to_vec(),
-                time,
+                time: ((self.base + j as u64) as f64 + start_of(window, &s.bytes[..s.len])) / SAMPLE_RATE_HZ as f64,
                 rssi_dbfs: rssi(&window[19..samples]),
             });
             j += samples;
@@ -200,6 +200,28 @@ impl Demodulator {
         };
         (icao != 0).then_some(Sliced { bytes, len, icao, repaired, confidence })
     }
+}
+
+/// Where a decoded frame really starts in its window, in samples. Other stations' times are compared
+/// with this one's to locate aircraft, so it is found by matching every bit, not just the nearest alignment.
+fn start_of(window: &[u16], bytes: &[u8]) -> f64 {
+    // At `shift` fifths of a sample from the window's start.
+    let score = |shift: i32| -> i64 {
+        let start = (PREAMBLE_UNITS as i32 + shift) as usize;
+        (0..bytes.len() * 8)
+            .map(|bit| {
+                let units = start + bit * BIT_UNITS;
+                let (at, weights) = (units / 5, &BIT_WEIGHTS[units % 5]);
+                let d: i64 = (0..4).map(|k| (window[at + k] as i32 * weights[k]) as i64).sum();
+                if bytes[bit / 8] << (bit % 8) & 0x80 != 0 { d } else { -d }
+            })
+            .sum()
+    };
+    let best = (-4..=8).max_by_key(|&s| score(s)).unwrap_or(0);
+    let [before, peak, after] = [best - 1, best, best + 1].map(|s| score(s) as f64);
+    let bend = before - 2.0 * peak + after;
+    let between = if bend < 0.0 { (0.5 * (before - after) / bend).clamp(-0.5, 0.5) } else { 0.0 };
+    (best as f64 + between) / 5.0
 }
 
 /// Cheap test: the four preamble pulses must stand out from the gaps.
@@ -303,6 +325,26 @@ mod tests {
         d.skip(5.0);
         let gap = d.process(&iq)[0].time - first;
         assert!((gap - 5.0).abs() < 0.001, "{gap}");
+    }
+
+    /// MLAT compares arrival times between stations, and its server expects errors of about 500 ns
+    /// from dongles. A steady offset does no harm.
+    #[test]
+    fn times_messages_to_a_fraction_of_a_sample() {
+        for (amplitude, noise) in [(60.0, 2.0), (30.0, 6.0)] {
+            let errors: Vec<f64> = (0..200)
+                .filter_map(|k| {
+                    let offset = 50.0 + k as f64 * 0.137;
+                    let frames = Demodulator::new().process(&modulate(&KLM, offset, amplitude, noise));
+                    Some((frames.first()?.time - offset / SAMPLE_RATE_HZ as f64) * 1e9)
+                })
+                .collect();
+            let mean = errors.iter().sum::<f64>() / errors.len() as f64;
+            let spread = (errors.iter().map(|e| (e - mean).powi(2)).sum::<f64>() / errors.len() as f64).sqrt();
+            let worst = errors.iter().map(|e| (e - mean).abs()).fold(0.0, f64::max);
+            println!("noise {noise}: {} decoded, typical error {spread:.0} ns, worst {worst:.0} ns", errors.len());
+            assert!(errors.len() > 150 && spread < 60.0 && worst < 250.0, "typical {spread} ns, worst {worst} ns");
+        }
     }
 
     #[test]

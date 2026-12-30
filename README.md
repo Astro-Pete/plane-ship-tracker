@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/Astro-Pete/plane-ship-tracker/releases/latest"><b>Download</b></a> ·
-  <a href="docs/user-guide/Plane%20and%20Ship%20Tracker%20V0.3.1%20User%20Guide.pdf"><b>User Guide (PDF)</b></a> ·
+  <a href="docs/user-guide/Plane%20and%20Ship%20Tracker%20V0.4.0%20User%20Guide.pdf"><b>User Guide (PDF)</b></a> ·
   <a href="docs/Antenna%20lengths.txt"><b>Antenna lengths</b></a>
 </p>
 
@@ -31,6 +31,8 @@ on your computer and shows them in your web browser. The decoders are its own, w
   add another source of routes too.
 - **Ship details:** name, type, status, destination, ETA and size, straight from the ship's own signal.
 - **Filters and a full table:** search for `helicopter`, `airbus spain` or `fishing`.
+- **Emergency alerts:** an aircraft squawking 7700 gets a pulsing red ring and, if you like, an alarm sound. Emergencies are
+  logged, and the log downloads as a CSV file.
 - **Signal display** with a spectrum, waterfall and automatic gain, to get the best from your antenna.
 - **Reception test and antenna calculator**, to compare antennas and places.
 - **Always on:** leave a Raspberry Pi by the antenna and open the map on any phone or computer at home.
@@ -57,12 +59,12 @@ From the [latest release](https://github.com/Astro-Pete/plane-ship-tracker/relea
 
 | Your computer | File | Before the first start |
 |---|---|---|
-| Mac, Apple silicon or Intel | `plane-ship-tracker-macos-v0.3.1.zip` | Open it, then allow it in **System Settings > Privacy & Security** |
-| Windows 10 or 11, 64-bit | `plane-ship-tracker-windows-x64-v0.3.1.zip` | Install the WinUSB driver for the dongle with [Zadig](https://zadig.akeo.ie) |
-| Linux, 64-bit Intel or AMD | `plane-ship-tracker-linux-x86_64-v0.3.1.tar.gz` | Run `./setup-linux.sh`, then replug the dongle |
-| Raspberry Pi 4 or 5, 64-bit system | `plane-ship-tracker-raspberry-pi-v0.3.1.tar.gz` | Run `./setup-linux.sh`, then replug the dongle |
+| Mac, Apple silicon or Intel | `plane-ship-tracker-macos-v0.4.0.zip` | Open it, then allow it in **System Settings > Privacy & Security** |
+| Windows 10 or 11, 64-bit | `plane-ship-tracker-windows-x64-v0.4.0.zip` | Install the WinUSB driver for the dongle with [Zadig](https://zadig.akeo.ie) |
+| Linux, 64-bit Intel or AMD | `plane-ship-tracker-linux-x86_64-v0.4.0.tar.gz` | Run `./setup-linux.sh`, then replug the dongle |
+| Raspberry Pi 4 or 5, 64-bit system | `plane-ship-tracker-raspberry-pi-v0.4.0.tar.gz` | Run `./setup-linux.sh`, then replug the dongle |
 
-The [User Guide](docs/user-guide/Plane%20and%20Ship%20Tracker%20V0.3.1%20User%20Guide.pdf) takes you through each one. The programs are not signed, so a Mac or Windows
+The [User Guide](docs/user-guide/Plane%20and%20Ship%20Tracker%20V0.4.0%20User%20Guide.pdf) takes you through each one. The programs are not signed, so a Mac or Windows
 asks you to confirm the first time. With Zadig, take care to choose the dongle: it replaces the driver of whatever is
 selected.
 

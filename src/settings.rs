@@ -69,6 +69,31 @@ pub struct GainChoice {
     pub db: f32,
 }
 
+/// Seconds that one dongle spends on each kind when doing both. Aircraft send their position twice
+/// a second, so a short visit finds them all; ships send theirs every few seconds to minutes.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Turns {
+    pub aircraft: u64,
+    pub ships: u64,
+}
+
+impl Default for Turns {
+    fn default() -> Self {
+        Self { aircraft: 10, ships: 20 }
+    }
+}
+
+impl Turns {
+    pub fn parse(v: &Value) -> Option<Self> {
+        let seconds = |name: &str| v[name].as_u64().filter(|s| (5..=300).contains(s));
+        Some(Self { aircraft: seconds("aircraft")?, ships: seconds("ships")? })
+    }
+
+    pub fn to_json(self) -> Value {
+        json!({ "aircraft": self.aircraft, "ships": self.ships })
+    }
+}
+
 #[derive(Clone)]
 pub struct Settings(PathBuf);
 
@@ -153,6 +178,41 @@ impl Settings {
         let text = json!({ "aircraft": entry(aircraft), "ships": entry(ships) }).to_string();
         fs::create_dir_all(path.parent().unwrap_or(&path))
             .and_then(|_| fs::write(&path, text))
+            .with_context(|| format!("could not update {}", path.display()))
+    }
+
+    fn turns_path(&self) -> PathBuf {
+        self.0.with_file_name("turns.json")
+    }
+
+    pub fn load_turns(&self) -> Turns {
+        let text = fs::read_to_string(self.turns_path()).unwrap_or_default();
+        serde_json::from_str(&text).ok().as_ref().and_then(Turns::parse).unwrap_or_default()
+    }
+
+    pub fn save_turns(&self, turns: Turns) -> Result<()> {
+        let path = self.turns_path();
+        fs::create_dir_all(path.parent().unwrap_or(&path))
+            .and_then(|_| fs::write(&path, turns.to_json().to_string()))
+            .with_context(|| format!("could not update {}", path.display()))
+    }
+
+    fn emergencies_path(&self) -> PathBuf {
+        self.0.with_file_name("emergencies.json")
+    }
+
+    pub fn load_emergencies(&self) -> Value {
+        let text = fs::read_to_string(self.emergencies_path()).unwrap_or_default();
+        serde_json::from_str(&text).unwrap_or_default()
+    }
+
+    /// Replaces the file in one step, so that losing power cannot damage it.
+    pub fn save_emergencies(&self, list: &Value) -> Result<()> {
+        let path = self.emergencies_path();
+        let new = path.with_extension("new");
+        fs::create_dir_all(path.parent().unwrap_or(&path))
+            .and_then(|_| fs::write(&new, list.to_string()))
+            .and_then(|_| fs::rename(&new, &path))
             .with_context(|| format!("could not update {}", path.display()))
     }
 

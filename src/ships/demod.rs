@@ -292,7 +292,7 @@ impl Demodulate for Demodulator {
     }
 
     fn skip(&mut self, seconds: f64) {
-        self.samples += (seconds * SAMPLE_RATE_HZ as f64) as u64;
+        self.samples += (seconds * SAMPLE_RATE_HZ as f64).round() as u64;
     }
 
     fn stats(&self) {}

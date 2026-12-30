@@ -33,8 +33,9 @@ pub enum AsyncReadConfigChange {
 #[derive(Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum AsyncReadEvent {
-    /// IQ bytes captured under the indicated configuration generation.
-    Samples { generation: u64, data: Vec<u8> },
+    /// IQ bytes captured under the indicated configuration generation. `lost` bytes just
+    /// before these were dropped because the consumer queue was full.
+    Samples { generation: u64, data: Vec<u8>, lost: u64 },
     /// An exact stream boundary following a successful configuration change.
     /// All subsequent samples carry this generation until the next change.
     Reconfigured {
@@ -318,9 +319,25 @@ impl OwnedReaderWorker {
         }
 
         let mut generation = 0;
+        let mut lost = 0;
         while self.endpoint.pending() > 0 && !self.stop.load(Ordering::Acquire) {
             match self.command_rx.try_recv() {
+                // The tuner's gain can change while samples keep flowing, so that none are lost.
+                Ok(command) if matches!(command.change, AsyncReadConfigChange::TunerGain(_)) => {
+                    let result = apply_change(&mut self.sdr, &command.change);
+                    if result.is_ok() {
+                        generation += 1;
+                    }
+                    let changed = result.is_ok();
+                    let _ = command.reply.send(result.map(|_| generation));
+                    let event = AsyncReadEvent::Reconfigured { generation, change: command.change };
+                    if changed && self.event_tx.send(Ok(event)).is_err() {
+                        break;
+                    }
+                    continue;
+                }
                 Ok(command) => {
+                    lost = 0;
                     let buffers = cancel_and_collect(&mut self.endpoint);
                     match apply_change(&mut self.sdr, &command.change) {
                         Ok(()) => {
@@ -376,6 +393,7 @@ impl OwnedReaderWorker {
                     let event = AsyncReadEvent::Samples {
                         generation,
                         data: completion.buffer[..completion.actual_len].to_vec(),
+                        lost: std::mem::take(&mut lost),
                     };
                     if self.event_tx.send(Ok(event)).is_err() {
                         self.queued_samples.fetch_sub(1, Ordering::AcqRel);
@@ -383,6 +401,7 @@ impl OwnedReaderWorker {
                     }
                 } else {
                     self.dropped.fetch_add(1, Ordering::AcqRel);
+                    lost += completion.actual_len as u64;
                 }
             }
             self.endpoint.submit(completion.buffer);

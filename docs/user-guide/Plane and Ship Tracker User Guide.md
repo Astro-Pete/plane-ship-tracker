@@ -2,8 +2,9 @@
 File: Plane and Ship Tracker User Guide.md
 Description: User guide for Plane and Ship Tracker (source of the PDF; tools/generate_user_guide_pdf.py builds it)
 Created: 2026-12-23 22:05 (UTC)
-Last modified: 2026-12-28 11:52 (UTC)
+Last modified: 2026-12-30 10:28 (UTC)
 Change log:
+  2026-12-30 10:28 - Version 0.4: emergencies (7.6), turn lengths (11.1), MLAT (5.8)
   2026-12-28 11:52 - Version 0.3.1: ship feeding proven with MarineTraffic (5.7), checking a feed (14.4), version in Tools and download names
   2026-12-26 11:06 - Version 0.3: two route databases (8.1), FlightAware lookups (8.3), your own source (8.4)
   2026-12-25 12:26 - Version 0.2: Pi station step by step (5.6), feeding other sites (5.7)
@@ -16,7 +17,7 @@ Change log:
 
 # Plane and Ship Tracker — User Guide
 
-Version: 0.3.1
+Version: 0.4.0
 
 ---
 
@@ -79,7 +80,7 @@ You also need an internet connection for the background map, and for aircraft ro
 ### 3.1 The Download
 
 1. Open the [latest release](https://github.com/Astro-Pete/plane-ship-tracker/releases/latest) on GitHub. No account is needed.
-2. Under **Assets**, download **plane-ship-tracker-windows-x64-v0.3.1.zip**.
+2. Under **Assets**, download **plane-ship-tracker-windows-x64-v0.4.0.zip**.
 3. Right-click it, choose **Extract All**, and put the folder somewhere simple such as `C:\PlaneShipTracker`.
 
 ### 3.2 The WinUSB Driver (Once)
@@ -107,7 +108,7 @@ No dongle driver is needed.
 ### 4.1 The Download
 
 1. Open the [latest release](https://github.com/Astro-Pete/plane-ship-tracker/releases/latest) on GitHub.
-2. Under **Assets**, download **plane-ship-tracker-macos-v0.3.1.zip** and double-click it to unzip it.
+2. Under **Assets**, download **plane-ship-tracker-macos-v0.4.0.zip** and double-click it to unzip it.
 3. Drag **Plane and Ship Tracker** to **Applications**.
 
 ### 4.2 Opening It the First Time
@@ -134,10 +135,10 @@ This makes **Plane and Ship Tracker.app** in the `dist` folder. A copy you built
 
 ### 5.1 The Download
 
-Download **plane-ship-tracker-linux-x86_64-v0.3.1.tar.gz** from the [latest release](https://github.com/Astro-Pete/plane-ship-tracker/releases/latest), put it where you want to keep it, and unpack it there:
+Download **plane-ship-tracker-linux-x86_64-v0.4.0.tar.gz** from the [latest release](https://github.com/Astro-Pete/plane-ship-tracker/releases/latest), put it where you want to keep it, and unpack it there:
 
 ```
-tar xzf plane-ship-tracker-linux-x86_64-v0.3.1.tar.gz
+tar xzf plane-ship-tracker-linux-x86_64-v0.4.0.tar.gz
 cd plane-ship-tracker-linux-x86_64
 ```
 
@@ -161,11 +162,11 @@ Linux has its own TV driver, which takes the dongle as soon as it is plugged in.
 
 Use a Raspberry Pi 4 or 5 with the **64-bit** Raspberry Pi OS (Bookworm or newer) and its desktop. To check, run `uname -m` and `ldd --version` in a terminal: they should show `aarch64`, and 2.35 or higher.
 
-1. Download **plane-ship-tracker-raspberry-pi-v0.3.1.tar.gz** from the [latest release](https://github.com/Astro-Pete/plane-ship-tracker/releases/latest), and put it where you want to keep it.
+1. Download **plane-ship-tracker-raspberry-pi-v0.4.0.tar.gz** from the [latest release](https://github.com/Astro-Pete/plane-ship-tracker/releases/latest), and put it where you want to keep it.
 2. Unpack it there and run the setup:
 
 ```
-tar xzf plane-ship-tracker-raspberry-pi-v0.3.1.tar.gz
+tar xzf plane-ship-tracker-raspberry-pi-v0.4.0.tar.gz
 cd plane-ship-tracker-raspberry-pi
 ./setup-linux.sh
 ```
@@ -209,10 +210,10 @@ On a Mac or Windows PC, the `share` command (section 13) does the same for as lo
 
 This sets up a Pi by the antenna that runs all the time, shows the map on your other devices and feeds FlightAware. It uses your present Raspberry Pi OS, so there is no need to wipe the Pi. If you do not want to feed FlightAware, stop after step 4.
 
-**1. Unpack the tracker.** Download **plane-ship-tracker-raspberry-pi-v0.3.1.tar.gz** as in section 5.4. In the folder where you want to keep it:
+**1. Unpack the tracker.** Download **plane-ship-tracker-raspberry-pi-v0.4.0.tar.gz** as in section 5.4. In the folder where you want to keep it:
 
 ```
-tar xzf plane-ship-tracker-raspberry-pi-v0.3.1.tar.gz
+tar xzf plane-ship-tracker-raspberry-pi-v0.4.0.tar.gz
 cd plane-ship-tracker-raspberry-pi
 ```
 
@@ -292,8 +293,27 @@ Feeding works on every system, but the normal app stops when you close its page,
 
 - **Choose one band.** With one dongle on **Both**, each site sees gaps while the other band has its turn. Two dongles avoid this.
 - **Your location** is never sent by the tracker. The sites ask for it in your account with them, and some show it to others, so check their privacy settings.
-- **MLAT**, which finds aircraft that do not send a position, needs more exact timing than the tracker provides. Leave it off.
+- **MLAT** has its own conditions: see section 5.8.
 - **On your home network**, an always-on or shared tracker also lets feeders on your other computers connect: use the tracker's address in place of `127.0.0.1`. Devices on the internet are refused.
+
+### 5.8 MLAT (Experimental)
+
+MLAT locates aircraft that do not send a position, by comparing the exact moment that several stations hear them. It needs:
+
+- **A dongle that only receives aircraft.** Taking turns breaks the timing, so leave MLAT off with one dongle on **Both**.
+- **Your antenna's exact position and height** in your FlightAware account.
+- **Other stations nearby** that hear the same aircraft.
+
+To turn it on for PiAware:
+
+```
+sudo piaware-config allow-mlat yes
+sudo systemctl restart piaware
+```
+
+After a few minutes, `piaware-status` shows whether it is synchronised. If it is not, set it back to `no`; the normal feed is not affected.
+
+*Version 0.4 times messages to well within what MLAT needs in tests with simulated signals, but this has not yet been proven with FlightAware.*
 
 ## 6. Getting Started
 
@@ -341,7 +361,7 @@ Setting your location in **Tools** puts a house on the map, adds range rings and
 Each aircraft points the way it is flying, with its callsign beside it.
 
 - **Colour shows altitude**, from orange near the ground, through green and blue, to purple at 40,000 feet. The key is at the bottom right.
-- **Red** means the aircraft is signalling an emergency.
+- **Red** means the aircraft is signalling an emergency. **A pulsing red ring** means it is squawking 7700 (section 7.6).
 - **Faded** means it has not sent a position for 15 seconds, or a minute while one dongle is taking turns.
 - **A dotted line ahead of the track** leads to an estimated position (section 11.1).
 - **A round dot** means its direction is not known yet.
@@ -372,7 +392,21 @@ The range rings are at 50, 100 and 150 nautical miles for aircraft, and 10, 20 a
 
 ### 7.5 Settings
 
-**Settings** slides out over whatever is showing. **Auto** follows your computer's light or dark theme. The switches show or hide tracks, names, your location, range rings and the colour key. **Hold peaks for 10 seconds** steadies the signal meter (section 12.3). These choices are kept in the browser, so each device has its own.
+**Settings** slides out over whatever is showing. **Auto** follows your computer's light or dark theme. The switches show or hide tracks, names, your location, range rings and the colour key. **Hold peaks for 10 seconds** steadies the signal meter (section 12.3). **Sound an alarm** is for emergencies (section 7.6). These choices are kept in the browser, so each device has its own.
+
+### 7.6 Emergencies
+
+| Squawk | Meaning | What happens |
+|---|---|---|
+| 7700 | Emergency | Red, with a pulsing ring, a banner and the alarm. Logged |
+| 7600 | Radio failure | Red. Logged |
+| 7500 | Unlawful interference | Red. Logged |
+
+- **The banner** shows on every page. **Show** goes to the aircraft, and **Dismiss** hides the banner and stops the alarm for that aircraft.
+- **The alarm** is off until you turn on **Sound an alarm** in **Settings**, which also plays it once. It repeats every 10 seconds. Browsers only allow sound after you have clicked somewhere on the page, so click once after opening it.
+- **The log** is at the bottom of **Tools**. It shows when each was first heard, for how long, and the last known height and position. It is kept when the tracker restarts, and holds the last 1,000. **Download as CSV** saves it for a spreadsheet.
+
+A code must last at least a second to count, as pilots can pass through 7700 while setting another one. Some are still tests or mistakes. Aircraft are only heard while the tracker is receiving them, so an emergency can be missed during the ships' turn.
 
 ## 8. Details
 
@@ -464,7 +498,9 @@ Click **Table** in the toolbar to see every value for everything heard, and **Ma
 
 Click **Both**, and the dongle takes turns: 10 seconds on aircraft, then 20 on ships. The page shows which it is listening for.
 
-- **Nothing disappears between turns.** Aircraft stay for two minutes after they were last heard, and ships for 15.
+**To change the turns**, open **Tools**, find **Taking turns** and enter from 5 to 300 seconds for each. The change takes effect at once. Aircraft send their position twice a second, so short turns suit them. Ships send theirs every few seconds to minutes, so need longer.
+
+- **Nothing disappears between turns.** Aircraft stay for two minutes after they were last heard, plus the length of the ships' turn, and ships for 15 minutes.
 - **Aircraft keep moving during the ships' turn.** They are drawn slightly faded, at an estimated position along their last known course, with a dotted line from the last real one. This stops after a minute without a signal. Estimates never become part of the track, and a turning aircraft will jump when it is next heard.
 - **Some ship messages are missed**, so names and moored ships take longer to appear.
 - **Use one antenna length for both:** about 47 cm for each element. It is a compromise, and aircraft may fade at some distances.
@@ -547,6 +583,8 @@ If it still overloads at low gain, move the antenna away from the transmitter th
 - **Antenna length** works out the best length and metal plate size for any frequency.
 - **Flight routes** chooses where origins and destinations come from (sections 8.1 and 8.4).
 - **FlightAware flights** looks up the aircraft you click (section 8.3).
+- **Taking turns** sets how long one dongle spends on aircraft and on ships (section 11.1).
+- **Emergencies** lists the aircraft heard squawking an emergency (section 7.6).
 - **Feed tracking sites** passes what you receive on to sites such as FlightAware (sections 5.6 and 5.7).
 - **The version** of the tracker that is running is at the bottom, with a link to the latest one.
 
@@ -609,7 +647,7 @@ In the aircraft table, press **s** to change the sort order and **q** to quit.
 | Windows | `%APPDATA%\plane-ship-tracker` | In the app's own folder |
 | Linux | `~/.config/plane-ship-tracker` | In the app's own folder. In always-on mode: `journalctl -u plane-ship-tracker` |
 
-The settings are your location, what you last viewed, the gain, which dongle does what, and any feeds. Delete the folder to start afresh.
+The settings are your location, what you last viewed, the gain, which dongle does what, how long the turns are, and any feeds. The log of emergencies is kept with them. Delete the folder to start afresh.
 
 The log is called **Plane and Ship Tracker.log**. Each start begins a new one and keeps the one before as **Plane and Ship Tracker (previous).log**. If the app's folder cannot be written to, the log goes in `%LOCALAPPDATA%\plane-ship-tracker` on Windows or `~/.local/share/plane-ship-tracker` on Linux.
 
@@ -701,14 +739,21 @@ It is not affiliated with any of these projects, or with the makers of the dongl
 
 ## 16. Change History
 
-### 16.1 Version 0.3.1
+### 16.1 Version 0.4
+
+- Emergency alerts: a pulsing ring, a banner and an optional alarm for squawk 7700, and a log that downloads as CSV (section 7.6).
+- You can choose how long one dongle spends on aircraft and on ships (section 11.1).
+- Much finer message timing for feeders, for trying MLAT (section 5.8).
+- Automatic gain no longer interrupts reception when it makes a change.
+
+### 16.2 Version 0.3.1
 
 - Radio noise is no longer passed on to ship sites as if it were a message.
 - Sending ships has been tested with MarineTraffic (section 5.7).
 - How to check what a feed sends (section 14.4).
 - The version is shown at the bottom of the **Tools** page, and is part of each download's name.
 
-### 16.2 Version 0.3
+### 16.3 Version 0.3
 
 - Routes come from two free databases, and the app shows the one that best fits how the aircraft is flying (section 8.1).
 - Flights with several legs show the leg being flown.
@@ -716,13 +761,13 @@ It is not affiliated with any of these projects, or with the makers of the dongl
 - You can add your own source of routes (section 8.4).
 - A tidier **Tools** page.
 
-### 16.3 Version 0.2
+### 16.4 Version 0.2
 
 - Feeds FlightAware and other aircraft sites, through their own feeder programs.
 - Sends ships to sites such as AISHub.
 - Step-by-step guide to a Raspberry Pi station (section 5.6).
 
-### 16.4 Version 0.1
+### 16.5 Version 0.1
 
 - First version: aircraft and ships on a live map, with tracks, details, filters and a table.
 - One dongle, taking turns if you want both, or two at once.

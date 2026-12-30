@@ -80,7 +80,7 @@ fn find_device(wanted: Option<&str>) -> Result<(String, DeviceDescriptor)> {
 
 pub enum Source {
     /// `reader` is empty while disconnected. Samples from before `generation` have an old tuning.
-    Dongle { reader: Option<AsyncReadHandle>, generation: u64, label: String, key: String, tuning: Tuning, gains: Vec<i32>, applied: Option<i32> },
+    Dongle { reader: Option<AsyncReadHandle>, generation: u64, label: String, key: String, tuning: Tuning, gains: Vec<i32>, applied: Option<i32>, lost: u64 },
     Recording { file: File, label: String, pace: Option<(Instant, u64, f64)>, tuning: Option<Tuning> },
 }
 
@@ -114,7 +114,7 @@ impl Source {
         let reader = sdr
             .into_async_reader(0, CHUNK_BYTES)
             .map_err(|e| anyhow!("could not start streaming: {e}"))?;
-        Ok(Source::Dongle { reader: Some(reader), generation: 0, label, key, tuning: tuning.clone(), gains, applied: controlled })
+        Ok(Source::Dongle { reader: Some(reader), generation: 0, label, key, tuning: tuning.clone(), gains, applied: controlled, lost: 0 })
     }
 
     /// The named dongle, or if it is not ready, a source that waits for it.
@@ -127,6 +127,7 @@ impl Source {
             tuning: tuning.clone(),
             gains: Vec::new(),
             applied: None,
+            lost: 0,
         })
     }
 
@@ -156,18 +157,19 @@ impl Source {
         }
         if let Some(control) = &tuning.control {
             let wanted = control.begin(gains);
-            Self::apply_gain(reader, generation, applied, wanted);
+            Self::apply_gain(reader, applied, wanted);
         }
     }
 
-    /// Changes the gain while receiving, if it is different.
-    fn apply_gain(reader: &mut Option<AsyncReadHandle>, generation: &mut u64, applied: &mut Option<i32>, wanted: i32) {
+    /// Changes the gain while receiving, if it is different. Samples keep flowing, and all of
+    /// them are used: skipping some would upset the timing of messages.
+    fn apply_gain(reader: &mut Option<AsyncReadHandle>, applied: &mut Option<i32>, wanted: i32) {
         if *applied == Some(wanted) {
             return;
         }
         let Some(control) = reader.as_ref().map(|r| r.control_handle()) else { return };
         match persist("change gain", || control.set_tuner_gain(TunerGain::Manual(wanted))) {
-            Some(latest) => (*generation, *applied) = (latest, Some(wanted)),
+            Some(_) => *applied = Some(wanted),
             None => *reader = None,
         }
     }
@@ -211,15 +213,24 @@ impl Source {
         }
     }
 
+    /// Seconds of signal that were lost before the latest block, because this computer was too busy.
+    pub fn take_gap(&mut self) -> f64 {
+        match self {
+            Source::Dongle { lost, tuning, .. } => (std::mem::take(lost) / 2) as f64 / tuning.sample_rate_hz as f64,
+            Source::Recording { .. } => 0.0,
+        }
+    }
+
     /// Next block of interleaved 8-bit IQ; `None` when the source ends.
     pub fn next_chunk(&mut self) -> Result<Option<Vec<u8>>> {
         match self {
-            Source::Dongle { reader, generation, tuning, applied, .. } => loop {
+            Source::Dongle { reader, generation, tuning, applied, lost, .. } => loop {
                 match reader.as_ref().and_then(|r| r.recv()) {
-                    Some(Ok(AsyncReadEvent::Samples { data, generation: g })) if g >= *generation => {
+                    Some(Ok(AsyncReadEvent::Samples { data, generation: g, lost: before })) if g >= *generation => {
+                        *lost += before;
                         if let Some(control) = &tuning.control {
                             let wanted = control.measure(&data, tuning.sample_rate_hz);
-                            Self::apply_gain(reader, generation, applied, wanted);
+                            Self::apply_gain(reader, applied, wanted);
                         }
                         return Ok(Some(data));
                     }
