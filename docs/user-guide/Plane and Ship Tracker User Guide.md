@@ -2,7 +2,7 @@
 File: Plane and Ship Tracker User Guide.md
 Description: User guide for Plane and Ship Tracker (source of the PDF; tools/generate_user_guide_pdf.py builds it)
 Created: 2026-12-23 22:05 (UTC)
-Last modified: 2026-12-30 16:26 (UTC)
+Last modified: 2026-12-30 16:43 (UTC)
 Change log:
   2026-12-30 10:28 - Version 0.4: emergencies (7.6), history (7.7), turn lengths (11.1), MLAT (5.8)
   2026-12-28 11:52 - Version 0.3.1: ship feeding proven with MarineTraffic (5.7), checking a feed (14.4), version in Tools and download names
@@ -420,7 +420,8 @@ An aircraft squawking any of these turns red with a pulsing ring, shows in a ban
 
 - **The banner** shows on every page and says which kind it is. **Show** goes to the aircraft, or the most serious if there are several. **Dismiss** hides the banner and stops the alarm, until another aircraft or a different code.
 - **The alarm** is off until you turn on **Sound an alarm** in **Settings**, which also plays it once. It repeats every 10 seconds. Browsers only allow sound after you have clicked somewhere on the page, so click once after opening it.
-- **Test the sound** in **Settings** plays it at any time, and says if the browser is blocking it. If so, allow sound for the page: in Safari on a Mac, choose **Safari**, then the settings for this website, and set **Auto-Play** to **Allow All Auto-Play**. The sound comes from the device showing the page, not from the Pi.
+- **Test the sound** in **Settings** plays it at any time, and says if the browser is blocking it. The sound comes from the device showing the page, not from the Pi.
+- **No sound in Safari on a Mac?** Open the **Safari** menu, choose the settings for this website and change **Auto-Play** from **Stop Media with Sound** to **Allow All Auto-Play**. Then quit Safari and open it again. Also check that the tab is not muted.
 - **The log** is at the bottom of **Tools**. It shows when each was first heard, for how long, and the last known height and position. It is kept when the tracker restarts, and holds the last 1,000. **Download as CSV** saves it for a spreadsheet.
 
 ![A real aircraft squawking 7700, with its ring, the banner and its details.](assets/emergency.jpg)
