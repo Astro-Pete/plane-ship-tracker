@@ -1,8 +1,8 @@
 Live aircraft (ADS-B) and ships (AIS) on a map, from a cheap RTL-SDR dongle.
 
 **New in 0.4**
-- **Emergency alerts.** An aircraft squawking 7700 gets a pulsing red ring on the map and a banner, and an alarm sound if you turn it on in **Settings**, where you can also test it.
-- **Emergency log.** Squawks 7700, 7600 and 7500 are kept in **Tools**, across restarts, and download as a CSV file.
+- **Emergency alerts.** An aircraft squawking 7700 (emergency), 7600 (radio failure) or 7500 (unlawful interference) gets a pulsing red ring on the map and a banner, and an alarm sound if you turn it on in **Settings**, where you can also test it.
+- **Emergency log.** They are all kept in **Tools**, across restarts, and download as a CSV file.
 - **History.** The last day, or up to 7, is kept so that you can play it back on the map or download it as CSV. A busy day takes about 20 MB. Turn it off in **Tools** if you do not want it.
 - **Choose the turns.** With one dongle on **Both**, set how long it listens for aircraft and for ships, from 5 to 300 seconds each.
 - **Copy button** for the details of an aircraft or ship, to paste into another app.

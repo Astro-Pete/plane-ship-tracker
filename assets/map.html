@@ -134,7 +134,7 @@
   .plane, .home { background: none; border: 0; }
   .plane svg, .home svg { display: block; width: 100%; height: 100%; overflow: visible; }
   .plane.stale { opacity: .45; }
-  /* Squawking 7700. */
+  /* Squawking an emergency. */
   .plane.alarm { opacity: 1; }
   .plane.alarm::before, .plane.alarm::after { content: ''; position: absolute; inset: -10px; border: 3px solid #e0102f; border-radius: 50%; pointer-events: none; }
   .plane.alarm::after { animation: pulse 1.4s ease-out infinite; }
@@ -440,7 +440,7 @@
     <label class="switch">My location<input type="checkbox" role="switch" data-pref="home"></label>
     <label class="switch">Range rings<input type="checkbox" role="switch" data-pref="rings"></label>
     <label class="switch">Colour key<input type="checkbox" role="switch" data-pref="legend"></label>
-    <h3 class="caps">Emergencies (squawk 7700)</h3>
+    <h3 class="caps">Emergencies</h3>
     <label class="switch">Sound an alarm<input type="checkbox" role="switch" data-pref="alarm"></label>
     <button type="button" class="button" id="testAlarm">Test the sound</button>
     <p id="alarmText" role="status" hidden></p>
@@ -709,10 +709,10 @@ function drawPlane(a, show) {
     p.guess.setStyle({ color: colour(a) });
   }
   if (p.marker.getTooltip().getContent() !== name(a)) p.marker.setTooltipContent(name(a));
-  const height = a.alert === '7700' ? 2000 : isSelected ? 1000 : 0;
+  const height = a.alert ? 2000 : isSelected ? 1000 : 0;
   if (p.marker.options.zIndexOffset !== height) p.marker.setZIndexOffset(height);
   p.marker.getTooltip().getElement()?.classList.toggle('chosen', isSelected);
-  const classes = 'plane' + (a.position_age > staleAfter(a) ? ' stale' : '') + (guess || a.between ? ' estimated' : '') + (isSelected ? ' selected' : '') + (a.alert === '7700' ? ' alarm' : '');
+  const classes = 'plane' + (a.position_age > staleAfter(a) ? ' stale' : '') + (guess || a.between ? ' estimated' : '') + (isSelected ? ' selected' : '') + (a.alert ? ' alarm' : '');
   const kind = shapeOf(a), size = kind.size || 30, heading = direction(a);
   // Without a heading, a circle avoids suggesting a direction.
   const shape = kind.upright ? kind.draw(colour(a)) : heading == null ? CIRCLE(colour(a)) :
@@ -1879,7 +1879,9 @@ $('usualTurns').onclick = () => saveTurns(USUAL_TURNS);
 // ---- Emergencies ----
 const SQUAWKS = { 7700: 'emergency', 7600: 'radio failure', 7500: 'unlawful interference' };
 const ALARM_EVERY_S = 10;
-const dismissed = new Set();
+const MOST_SERIOUS_FIRST = ['7500', '7700', '7600'];
+const dismissed = new Set(); // One aircraft with one code, so that a change of code alerts again.
+const alertKey = a => a.id + ' ' + a.squawk;
 let alarms = [], alarmed = 0, logged = null, sound = null;
 let blocked = false; // The last alarm made no sound, as far as the page can tell.
 function soundAlarm() {
@@ -1918,14 +1920,15 @@ document.addEventListener('click', () => {
   if (blocked) { blocked = false; alarmed = 0; } // Sounds a waiting alarm at the next update.
 }, true);
 function drawAlarm(data) {
-  const now = data.alerts.filter(a => a.squawk === '7700');
-  for (const id of dismissed) if (!now.some(a => a.id === id)) dismissed.delete(id);
-  alarms = now.filter(a => !dismissed.has(a.id));
+  const now = MOST_SERIOUS_FIRST.flatMap(code => data.alerts.filter(a => a.squawk === code));
+  for (const key of dismissed) if (!now.some(a => alertKey(a) === key)) dismissed.delete(key);
+  alarms = now.filter(a => !dismissed.has(alertKey(a)));
   $('alarm').hidden = !alarms.length;
   if (alarms.length) {
-    const names = alarms.map(a => a.callsign || a.id).join(', ');
+    const what = MOST_SERIOUS_FIRST.map(code => [code, alarms.filter(a => a.squawk === code).map(a => a.callsign || a.id).join(', ')])
+      .filter(([, names]) => names).map(([code, names]) => `${SQUAWKS[code][0].toUpperCase() + SQUAWKS[code].slice(1)}: ${names} squawking ${code}.`).join(' ');
     const silent = prefs.alarm && (blocked || sound?.state !== 'running') ? ' Click anywhere for the sound.' : '';
-    const text = `Emergency: ${names} squawking 7700.${silent}`, label = $('alarm').firstChild;
+    const text = what + silent, label = $('alarm').firstChild;
     if (label.textContent !== text) label.textContent = text;
     $('showAlarm').hidden = !live.items.some(a => a.id === alarms[0].id);
     if (prefs.alarm && Date.now() - alarmed >= ALARM_EVERY_S * 1000) { alarmed = Date.now(); soundAlarm(); }
@@ -1933,7 +1936,7 @@ function drawAlarm(data) {
   if (data.emergencies !== logged || alarms.length && view === 'tools') { logged = data.emergencies; drawEmergencies(); }
 }
 $('showAlarm').onclick = () => { stopPlayback(); show('map'); if (alarms.length) select(alarms[0].id, true); };
-$('dismissAlarm').onclick = () => { alarms.forEach(a => dismissed.add(a.id)); $('alarm').hidden = true; };
+$('dismissAlarm').onclick = () => { alarms.forEach(a => dismissed.add(alertKey(a))); $('alarm').hidden = true; };
 async function drawEmergencies() {
   let list;
   try { list = await get('/api/emergencies'); } catch { logged = null; return; }

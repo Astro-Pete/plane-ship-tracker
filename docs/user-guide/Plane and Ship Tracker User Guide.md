@@ -2,7 +2,7 @@
 File: Plane and Ship Tracker User Guide.md
 Description: User guide for Plane and Ship Tracker (source of the PDF; tools/generate_user_guide_pdf.py builds it)
 Created: 2026-12-23 22:05 (UTC)
-Last modified: 2026-12-30 16:25 (UTC)
+Last modified: 2026-12-30 16:26 (UTC)
 Change log:
   2026-12-30 10:28 - Version 0.4: emergencies (7.6), history (7.7), turn lengths (11.1), MLAT (5.8)
   2026-12-28 11:52 - Version 0.3.1: ship feeding proven with MarineTraffic (5.7), checking a feed (14.4), version in Tools and download names
@@ -373,7 +373,7 @@ Setting your location in **Tools** puts a house on the map, adds range rings and
 Each aircraft points the way it is flying, with its callsign beside it.
 
 - **Colour shows altitude**, from orange near the ground, through green and blue, to purple at 40,000 feet. The key is at the bottom right.
-- **Red** means the aircraft is signalling an emergency. **A pulsing red ring** means it is squawking 7700 (section 7.6).
+- **Red with a pulsing ring** means the aircraft is signalling an emergency (section 7.6).
 - **Faded** means it has not sent a position for 15 seconds, or a minute while one dongle is taking turns.
 - **A dotted line ahead of the track** leads to an estimated position (section 11.1).
 - **A round dot** means its direction is not known yet.
@@ -410,13 +410,15 @@ The range rings are at 50, 100 and 150 nautical miles for aircraft, and 10, 20 a
 
 ### 7.6 Emergencies
 
-| Squawk | Meaning | What happens |
-|---|---|---|
-| 7700 | Emergency | Red, with a pulsing ring, a banner and the alarm. Logged |
-| 7600 | Radio failure | Red. Logged |
-| 7500 | Unlawful interference | Red. Logged |
+| Squawk | Meaning |
+|---|---|
+| 7700 | Emergency |
+| 7600 | Radio failure |
+| 7500 | Unlawful interference |
 
-- **The banner** shows on every page. **Show** goes to the aircraft, and **Dismiss** hides the banner and stops the alarm for that aircraft.
+An aircraft squawking any of these turns red with a pulsing ring, shows in a banner, sounds the alarm if you have turned it on, and goes in the log.
+
+- **The banner** shows on every page and says which kind it is. **Show** goes to the aircraft, or the most serious if there are several. **Dismiss** hides the banner and stops the alarm, until another aircraft or a different code.
 - **The alarm** is off until you turn on **Sound an alarm** in **Settings**, which also plays it once. It repeats every 10 seconds. Browsers only allow sound after you have clicked somewhere on the page, so click once after opening it.
 - **Test the sound** in **Settings** plays it at any time, and says if the browser is blocking it. If so, allow sound for the page: in Safari on a Mac, choose **Safari**, then the settings for this website, and set **Auto-Play** to **Allow All Auto-Play**. The sound comes from the device showing the page, not from the Pi.
 - **The log** is at the bottom of **Tools**. It shows when each was first heard, for how long, and the last known height and position. It is kept when the tracker restarts, and holds the last 1,000. **Download as CSV** saves it for a spreadsheet.
@@ -781,7 +783,7 @@ It is not affiliated with any of these projects, or with the makers of the dongl
 
 ### 16.1 Version 0.4
 
-- Emergency alerts: a pulsing ring, a banner and an optional alarm for squawk 7700, and a log that downloads as CSV (section 7.6).
+- Emergency alerts: a pulsing ring, a banner and an optional alarm for squawks 7700, 7600 and 7500, and a log that downloads as CSV (section 7.6).
 - A history of the last day or more, to play back on the map or save as CSV (section 7.7).
 - You can choose how long one dongle spends on aircraft and on ships (section 11.1).
 - A button to copy an aircraft's or ship's details (section 8), and a page that responds better to clicks.
