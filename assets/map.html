@@ -138,6 +138,16 @@
   #alarm button { min-height: 30px; padding: 2px 12px; border: 1px solid #fff9; border-radius: 15px; background: none; color: #fff; font-weight: 600; }
   #alarm button:focus-visible { outline-color: #fff; }
   #alarm:not([hidden]) ~ #hint { top: 74px; }
+  /* Playing back the history. */
+  #player { position: absolute; z-index: 3400; left: 12px; right: 12px; bottom: 12px; display: flex; gap: 8px 10px; align-items: center; padding: 9px 12px;
+    border: 1px solid var(--accent); border-radius: var(--round); background: var(--panel); box-shadow: var(--shadow); }
+  #player[hidden], body:is([data-view=signal], [data-view=tools], [data-view=device]) #player { display: none; }
+  #player input[type=range] { flex: 1; min-width: 60px; }
+  #player input[type=datetime-local] { width: auto; }
+  #player select { width: auto; }
+  #play { min-width: 78px; }
+  body.playing #table { bottom: 74px; }
+  body.playing .leaflet-bottom { bottom: 74px; }
   .plane.estimated { opacity: .7; }
   .plane.selected svg { filter: drop-shadow(0 0 4px #000); }
   .home svg { filter: drop-shadow(0 1px 2px #0008); }
@@ -206,6 +216,9 @@
     .column:last-child > .card:first-child { flex: none; }
   }
   .card.wide { grid-column: 1 / -1; }
+  .card.wide .switch { gap: 12px; margin-right: 12px; }
+  .card .beside { display: flex; gap: 8px; align-items: center; }
+  .card .row select { width: auto; }
   .card .scroll { max-height: 320px; overflow: auto; }
   #emergencyList td:nth-child(n) { text-align: left; white-space: nowrap; }
   #emergencyList th:nth-child(n) { text-align: left; }
@@ -287,6 +300,12 @@
     #list { flex: none; overflow: visible; }
     #map .legend { display: none; }
     #hint { max-width: calc(100% - 24px); }
+    #player { flex-wrap: wrap; }
+    #player input[type=range] { order: -1; flex: 1 0 100%; }
+    #player .button { padding: 6px 10px; }
+    #player input[type=datetime-local] { display: none; } /* The time shows below. */
+    #player select { flex: 1; }
+    body.playing #table, body.playing .leaflet-bottom { bottom: 112px; }
     #signalPanels.two .band { height: 380px; }
     input:not([type=checkbox], [type=range]), select { font-size: 16px; } /* Smaller makes iPhones zoom in. */
   }
@@ -382,6 +401,15 @@
       <div class="row"><button type="button" class="button" id="saveFeed">Save</button></div>
       <p id="feedShipsText" role="status"></p></section>
     </div>
+    <section class="card wide" id="historyCard" hidden><h2>History</h2>
+      <p>Keeps where every aircraft and ship was, on the computer that runs the tracker, to play back on the map or open in a spreadsheet. One position is kept every 10 seconds for aircraft and 30 for ships.</p>
+      <div class="row"><label class="switch">Keep a history<input type="checkbox" role="switch" id="historyOn"></label>
+        <label class="beside">Go back <select id="historyDays"><option value="1">1 day</option><option value="2">2 days</option><option value="3">3 days</option><option value="7">7 days</option></select></label></div>
+      <p id="historyText" role="status"></p>
+      <div class="row" id="historyUse"><button type="button" class="button main" id="playHistory">Play back</button>
+        <button type="button" class="button" id="historyCsv">Download as CSV</button>
+        <select id="historyPeriod" aria-label="How much to download"><option value="3600">Last hour</option><option value="21600">Last 6 hours</option><option value="86400">Last 24 hours</option><option value="">Everything</option></select>
+        <button type="button" class="button" id="clearHistory">Delete the history</button></div></section>
     <section class="card wide"><h2>Emergencies</h2>
       <p>Aircraft heard squawking 7700 (emergency), 7600 (radio failure) or 7500 (unlawful interference) for at least a second. Some are tests or mistakes.</p>
       <div class="scroll" id="emergencyList"></div>
@@ -406,6 +434,13 @@
     <label class="switch">Hold peaks for 10 seconds<input type="checkbox" role="switch" data-pref="hold"></label>
   </section>
   <div id="alarm" role="alert" hidden><span></span><button type="button" id="showAlarm">Show</button><button type="button" id="dismissAlarm">Dismiss</button></div>
+  <div id="player" role="group" aria-label="History" hidden>
+    <button type="button" class="button main" id="play">Pause</button>
+    <input type="range" id="playAt" step="1" aria-label="Time">
+    <input type="datetime-local" id="playTime" aria-label="Date and time">
+    <select id="playSpeed" aria-label="Speed"><option value="1">1×</option><option value="10">10×</option><option value="30" selected>30×</option><option value="60">60×</option><option value="120">120×</option><option value="300">300×</option></select>
+    <button type="button" class="button" id="stopPlay">Back to live</button>
+  </div>
   <div id="hint" role="status" hidden></div>
 </main>
 <script>
@@ -425,6 +460,7 @@ L.control.scale({ position: 'bottomleft' }).addTo(map);
 
 const tracks = L.layerGroup();
 const receiver = L.layerGroup(), rings = L.layerGroup();
+let playback = null; // Where the history is being played from, if it is.
 let mode = 'aircraft'; // What is shown: 'aircraft', 'ships' or 'both'.
 let turn = null; // What one dongle is receiving now, if it is taking turns.
 const isShip = a => a.what === 'ship';
@@ -547,7 +583,7 @@ const staleAfter = a => isShip(a) ? 400 : turn ? ESTIMATE_S : 15;
 const ESTIMATE_S = 60;
 function estimate(a) {
   const age = a.position_age;
-  if (!turn || isShip(a) || a.on_ground || a.airspeed || !a.speed_kt || a.heading == null) return null;
+  if (a.track || !turn || isShip(a) || a.on_ground || a.airspeed || !a.speed_kt || a.heading == null) return null;
   if (age < 2 || age > ESTIMATE_S) return null;
   const nm = a.speed_kt * age / 3600, course = a.heading * Math.PI / 180, [lat, lon] = a.position;
   return [lat + nm * Math.cos(course) / 60, lon + nm * Math.sin(course) / 60 / Math.cos(lat * Math.PI / 180)];
@@ -634,7 +670,8 @@ function drawPlane(a, show) {
     planes.set(a.id, p);
   }
   const last = p.trail[p.trail.length - 1];
-  if (!last || last[0] !== a.position[0] || last[1] !== a.position[1]) {
+  if (a.track) p.line.setLatLngs(a.track); // Played back.
+  else if (!last || last[0] !== a.position[0] || last[1] !== a.position[1]) {
     p.trail.push(a.position);
     p.line.setLatLngs(p.trail);
   }
@@ -655,7 +692,7 @@ function drawPlane(a, show) {
   p.marker.setZIndexOffset(a.alert === '7700' ? 2000 : isSelected ? 1000 : 0);
   p.marker.getElement()?.setAttribute('title', name(a));
   p.marker.getTooltip().getElement()?.classList.toggle('chosen', isSelected);
-  const classes = 'plane' + (a.position_age > staleAfter(a) ? ' stale' : '') + (guess ? ' estimated' : '') + (isSelected ? ' selected' : '') + (a.alert === '7700' ? ' alarm' : '');
+  const classes = 'plane' + (a.position_age > staleAfter(a) ? ' stale' : '') + (guess || a.between ? ' estimated' : '') + (isSelected ? ' selected' : '') + (a.alert === '7700' ? ' alarm' : '');
   const kind = shapeOf(a), size = kind.size || 30, heading = direction(a);
   // Without a heading, a circle avoids suggesting a direction.
   const shape = kind.upright ? kind.draw(colour(a)) : heading == null ? CIRCLE(colour(a)) :
@@ -765,7 +802,9 @@ function country(code) {
 const routeKey = (source, callsign) => source + ' ' + callsign;
 // adsbdb is always asked, as only it has the airline and flight number.
 const sourcesWanted = () => [...new Set(['adsbdb', ...sourcesAsked()])];
-const sourcesAsked = () => prefs.routes === 'auto' || !ROUTE_SOURCES[prefs.routes] ? Object.keys(ROUTE_SOURCES) : [prefs.routes];
+// The user's own source is asked only about aircraft that are being received now.
+const sourcesAsked = () => (prefs.routes === 'auto' || !ROUTE_SOURCES[prefs.routes] ? Object.keys(ROUTE_SOURCES) : [prefs.routes])
+  .filter(source => !playback || source !== 'custom');
 
 function lookUpRoutes(callsign) {
   if (!isAirline(callsign)) return;
@@ -820,7 +859,7 @@ const flights = new Map();
 const flightKey = a => a.id + ' ' + a.callsign;
 function lookUpFlight(a) {
   // The registration finds the flight best, so wait for it.
-  if (!lookups.flightaware || !a.callsign || flights.has(flightKey(a)) || airframeOf(a).state === 'loading') return;
+  if (a.track || !lookups.flightaware || !a.callsign || flights.has(flightKey(a)) || airframeOf(a).state === 'loading') return;
   const key = flightKey(a), known = airframeOf(a).registration;
   flights.set(key, { state: 'loading' });
   askTracker('/api/flight', { id: a.id, registration: known }).then(answer => {
@@ -871,7 +910,7 @@ function routeOf(a) {
   return route;
 }
 function chooseRoute(a) {
-  const certain = flights.get(flightKey(a));
+  const certain = !a.track && flights.get(flightKey(a)); // FlightAware's answer is for the flight now.
   if (certain?.state === 'found') {
     const { airline } = routes.get(routeKey('adsbdb', a.callsign)) || {};
     return { ...certain, airline, source: 'flightaware', all: certain.stops, fit: 2 };
@@ -1215,7 +1254,7 @@ function drawDetails() {
   lookUpRoutes(a.callsign);
   const airframe = airframeFor(a.id);
   lookUpFlight(a);
-  const route = routeOf(a), flight = lookups.flightaware && flights.get(flightKey(a));
+  const route = routeOf(a), flight = !a.track && lookups.flightaware && flights.get(flightKey(a));
   const facts = [
     ...routeFacts(route),
     ...airframeFacts(a, airframe),
@@ -1227,7 +1266,7 @@ function drawDetails() {
     [a.airspeed ? 'Heading' : 'Track', a.heading == null ? '–' : Math.round(a.heading) + '°'],
     [estimate(a) ? 'Last position' : 'Position', a.position ? a.position.map(v => v.toFixed(4)).join(', ') : 'not received yet'],
     ['Distance', a.distance_nm == null ? null : a.distance_nm.toFixed(1) + ' nm'],
-    ['Signal', a.rssi_dbfs.toFixed(1) + ' dB'],
+    ['Signal', a.rssi_dbfs == null ? null : a.rssi_dbfs.toFixed(1) + ' dB'],
     ['Last heard', Math.round(a.age) + ' s ago'],
   ].filter(f => f[1] != null);
   showFacts(a, facts);
@@ -1718,12 +1757,12 @@ function drawAlarm(data) {
     const silent = prefs.alarm && sound?.state !== 'running' ? ' Click anywhere for the sound.' : '';
     const text = `Emergency: ${names} squawking 7700.${silent}`, label = $('alarm').firstChild;
     if (label.textContent !== text) label.textContent = text;
-    $('showAlarm').hidden = !latest.some(a => a.id === alarms[0].id);
+    $('showAlarm').hidden = !live.items.some(a => a.id === alarms[0].id);
     if (prefs.alarm && Date.now() - alarmed >= ALARM_EVERY_S * 1000) { alarmed = Date.now(); soundAlarm(); }
   } else alarmed = 0;
   if (data.emergencies !== logged || alarms.length && view === 'tools') { logged = data.emergencies; drawEmergencies(); }
 }
-$('showAlarm').onclick = () => { show('map'); if (alarms.length) select(alarms[0].id, true); };
+$('showAlarm').onclick = () => { stopPlayback(); show('map'); if (alarms.length) select(alarms[0].id, true); };
 $('dismissAlarm').onclick = () => { alarms.forEach(a => dismissed.add(a.id)); $('alarm').hidden = true; };
 async function drawEmergencies() {
   let list;
@@ -1733,15 +1772,183 @@ async function drawEmergencies() {
   const time = t => new Date(t * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const lasted = s => s < 60 ? s + ' s' : Math.round(s / 60) + ' min';
   const line = e => element('tr', {}, ...[time(e.first), lasted(e.last - e.first), `${e.squawk}, ${SQUAWKS[e.squawk]}`, e.callsign || '–', e.id,
-    e.altitude_ft == null ? '–' : number(e.altitude_ft) + ' ft', e.position ? e.position.map(v => v.toFixed(3)).join(', ') : '–'].map(textContent => element('td', { textContent })));
+    e.altitude_ft == null ? '–' : number(e.altitude_ft) + ' ft', e.position ? e.position.map(v => v.toFixed(3)).join(', ') : '–'].map(textContent => element('td', { textContent })),
+    element('td', {}, ...(e.position && kept?.first <= e.first && e.first <= kept.last ? [element('button', { type: 'button', className: 'button', textContent: 'Play back', onclick: () => startPlayback(e.first - 60, e.id) })] : [])));
   $('emergencyList').replaceChildren(element('table', {},
-    element('thead', {}, element('tr', {}, ...['First heard', 'Lasted', 'Squawk', 'Callsign', 'ICAO', 'Altitude', 'Position'].map(textContent => element('th', { textContent })))),
+    element('thead', {}, element('tr', {}, ...['First heard', 'Lasted', 'Squawk', 'Callsign', 'ICAO', 'Altitude', 'Position', ''].map(textContent => element('th', { textContent })))),
     element('tbody', {}, ...list.reverse().map(line))));
 }
 $('clearEmergencies').onclick = async () => {
   if (!confirm('Clear the log of emergencies? This cannot be undone.')) return;
   try { await send('/api/emergencies', null); logged = null; } catch (error) { complain('Could not clear the log: ' + error.message); }
 };
+
+// ---- History ----
+let kept = null, savedHistory = ''; // What the tracker has.
+const when = t => new Date(t * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+function drawHistory(h) {
+  const had = kept?.first;
+  kept = h;
+  $('historyCard').hidden = !h;
+  if (!h) return;
+  if (had == null !== (h.first == null)) logged = null; // The emergencies gain or lose their buttons.
+  // Leave anything being changed alone.
+  if (h.on + ' ' + h.days !== savedHistory) {
+    savedHistory = h.on + ' ' + h.days;
+    $('historyOn').checked = h.on;
+    $('historyDays').value = h.days;
+    if (!$('historyDays').value) $('historyDays').append(element('option', { value: h.days, textContent: h.days + ' days', selected: true }));
+  }
+  $('historyUse').hidden = h.first == null;
+  const size = h.bytes < 1e6 ? Math.ceil(h.bytes / 1000) + ' KB' : (h.bytes / 1e6).toFixed(1) + ' MB';
+  const text = h.problem ? h.problem[0].toUpperCase() + h.problem.slice(1) + '.'
+    : h.first == null ? (h.on ? 'Nothing kept yet.' : 'Off.')
+    : `${h.on ? 'Kept' : 'Off. Kept'} from ${when(h.first)} to ${when(h.last)}, ${size}.`;
+  $('historyText').className = h.problem ? 'bad' : '';
+  if ($('historyText').textContent !== text) $('historyText').textContent = text;
+}
+async function saveHistory() {
+  try {
+    await send('/api/history', { on: $('historyOn').checked, days: +$('historyDays').value });
+    complain('');
+  } catch (error) { complain('The history setting was not saved: ' + error.message); }
+  savedHistory = '';
+}
+$('historyOn').onchange = $('historyDays').onchange = saveHistory;
+$('clearHistory').onclick = async () => {
+  if (!confirm('Delete the whole history? This cannot be undone.')) return;
+  try { await send('/api/history', null); stopPlayback(); hours.clear(); } catch (error) { complain('Could not delete the history: ' + error.message); }
+};
+$('historyCsv').onclick = () => {
+  const seconds = $('historyPeriod').value;
+  const day = new Date().toISOString().slice(0, 10);
+  element('a', { href: '/history.csv' + (seconds ? '?from=' + (kept.last - seconds) : ''), download: `plane-ship-history-${day}.csv` }).click();
+};
+
+// ---- Playing it back ----
+const HOUR_S = 3600, TRACK_S = 1800;
+let live = { mode, items: [] }; // The latest from the tracker, whatever is being shown.
+const hours = new Map(); // By hour since 1970: { items, at }, or null while loading.
+function loadHour(hour) {
+  const known = hours.get(hour);
+  // The latest hour is still growing.
+  if (known === null || known && (known.whole || Date.now() - known.at < 20000)) return;
+  if (!known) hours.set(hour, null);
+  get('/api/history?at=' + hour * HOUR_S).then(
+    data => { hours.set(hour, { items: data?.items || {}, at: Date.now(), whole: (hour + 1) * HOUR_S + 60 < kept.last }); if (playback) playback.items = null; },
+    () => { if (!known) setTimeout(() => hours.delete(hour), 2000); }); // Then try again.
+}
+/** Everything around the present moment of the playback, or null until it has loaded. */
+function gather() {
+  const hour = Math.floor(playback.t / HOUR_S), first = Math.floor(kept.first / HOUR_S);
+  const needed = [hour - 1, hour].filter(h => h >= first);
+  for (const h of [...needed, hour + 1]) if (h <= Math.floor(kept.last / HOUR_S)) loadHour(h);
+  if (needed.some(h => !hours.get(h))) return null;
+  if (playback.items && playback.hour === hour) return playback.items;
+  for (const h of hours.keys()) if (h < hour - 2 || h > hour + 2) hours.delete(h);
+  playback.hour = hour;
+  playback.items = new Map();
+  for (const h of [...needed, hour + 1]) {
+    for (const [id, part] of Object.entries(hours.get(h)?.items || {})) {
+      const all = playback.items.get(id) || { ship: part.ship, points: [], details: [] };
+      all.points = all.points.concat(part.points);
+      all.details = all.details.concat(part.details);
+      playback.items.set(id, all);
+    }
+  }
+  // The clock may have been corrected while recording.
+  for (const all of playback.items.values()) for (const list of [all.points, all.details]) list.sort((a, b) => a[0] - b[0]);
+  return playback.items;
+}
+/** How many entries of a list in time order are no later than t. */
+function countUntil(list, t) {
+  let low = 0, high = list.length;
+  while (low < high) { const mid = low + high >> 1; if (list[mid][0] <= t) low = mid + 1; else high = mid; }
+  return low;
+}
+function itemAt(id, { ship, points, details }, t) {
+  const n = countUntil(points, t), p = points[n - 1], next = points[n];
+  // Longer than the longest turn with one dongle; ships may be moored.
+  const longest = ship ? 900 : 400;
+  const between = next && next[0] - p?.[0] <= longest;
+  if (!p || !between && t - p[0] > (ship ? 900 : 60)) return null;
+  const part = between ? (t - p[0]) / (next[0] - p[0]) : 0;
+  const position = [1, 2].map(i => p[i] + (between ? (next[i] - p[i]) * part : 0));
+  const track = [[]];
+  for (let i = countUntil(points, t - TRACK_S); i < n; i++) {
+    if (i && points[i][0] - points[i - 1][0] > longest) track.push([]);
+    track.at(-1).push([points[i][1], points[i][2]]);
+  }
+  track.at(-1).push(position);
+  const age = between ? 0 : t - p[0];
+  const item = {
+    station: 'Ship', ...details[Math.max(countUntil(details, t) - 1, 0)]?.[1], what: ship ? 'ship' : 'aircraft', id, position, track, age, position_age: age,
+    between: between && !ship && next[0] - p[0] > 60, distance_nm: shownReceiver ? L.latLng(shownReceiver).distanceTo(position) / 1852 : null,
+  };
+  if (ship) return Object.assign(item, { speed_kt: p[3], course: p[4], heading: p[5] });
+  const [altitude, speed, heading, climb, squawk, flags] = p.slice(3), known = v => v ?? null;
+  return Object.assign(item, {
+    on_ground: altitude === 'G', altitude_ft: altitude === 'G' ? null : altitude, speed_kt: speed, heading: known(heading), vertical_fpm: climb, squawk,
+    airspeed: !!flags?.includes('a'), emergency: !!flags?.includes('e'), alert: SQUAWKS[squawk] ? squawk : null,
+  });
+}
+function startPlayback(t = kept.last - HOUR_S, id) {
+  if (!playback) setMode('both');
+  playback = { t: Math.min(Math.max(t, kept.first), kept.last), playing: true, at: performance.now(), items: null, choose: id };
+  document.body.classList.add('playing');
+  $('player').hidden = false;
+  $('mode').hidden = true;
+  latest = [];
+  show('map');
+  clearTimeout(playTimer);
+  stepPlayback();
+}
+function stopPlayback() {
+  if (!playback) return;
+  playback = null;
+  clearTimeout(playTimer);
+  document.body.classList.remove('playing');
+  $('player').hidden = true;
+  setMode(live.mode);
+  framed = true; // Leave the map where it is.
+  latest = live.items;
+  render();
+}
+let playTimer;
+function stepPlayback() {
+  const now = performance.now(), passed = Math.min((now - playback.at) / 1000, 1);
+  playback.at = now;
+  const items = kept?.first == null ? new Map() : gather();
+  if (items) {
+    if (playback.playing) playback.t += passed * $('playSpeed').value;
+    if (playback.t >= kept.last) { playback.t = kept.last; playback.playing = false; }
+    latest = [...items].map(([id, all]) => itemAt(id, all, playback.t)).filter(Boolean);
+    render();
+    if (playback.choose && planes.has(playback.choose)) { const id = playback.choose; playback.choose = null; select(id, true); }
+  }
+  $('play').textContent = !items ? 'Loading' : playback.playing ? 'Pause' : 'Play';
+  [$('playAt').min, $('playAt').max] = [kept.first, kept.last];
+  $('playAt').value = playback.t;
+  const date = new Date(playback.t * 1000);
+  $('playAt').setAttribute('aria-valuetext', date.toLocaleString('en-GB'));
+  // In local time, as this kind of input expects.
+  const local = new Date(date - date.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
+  if (document.activeElement !== $('playTime') || playback.playing) $('playTime').value = local;
+  const planesNow = latest.filter(a => !isShip(a)).length;
+  $('status').className = '';
+  $('status').textContent = `Playing back ${date.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' })}. ${planesNow} aircraft and ${latest.length - planesNow} ships.`;
+  playTimer = setTimeout(stepPlayback, 250);
+}
+const seek = t => { if (Number.isFinite(t)) playback.t = Math.min(Math.max(t, kept.first), kept.last); };
+$('playHistory').onclick = () => startPlayback();
+$('stopPlay').onclick = stopPlayback;
+$('play').onclick = () => {
+  if (!playback.playing && playback.t >= kept.last) seek(kept.first);
+  playback.playing = !playback.playing;
+};
+$('playAt').oninput = e => seek(+e.target.value);
+$('playTime').onfocus = () => { if (playback) playback.playing = false; };
+$('playTime').onchange = e => seek(new Date(e.target.value) / 1000);
 
 function drawDevice(data) {
   const { aircraft, ships } = data.receiving, two = aircraft && ships && aircraft !== ships;
@@ -1952,8 +2159,9 @@ async function update() {
   try {
     const data = await get('/api/state');
     if (data.now !== lastNow) { lastNow = data.now; lastChange = Date.now(); }
-    if (data.mode !== mode || !FIELDS) setMode(data.mode);
-    $('mode').hidden = !data.switchable;
+    live = data;
+    if (!FIELDS || !playback && data.mode !== mode) setMode(data.mode);
+    $('mode').hidden = !data.switchable || !!playback;
     turn = data.turn;
     drawMeter(data.signal);
     drawDevice(data);
@@ -1962,25 +2170,28 @@ async function update() {
     drawLookups(data.lookups);
     for (const kind in bands) bands[kind].drawGain(data.gain[kind]);
     runTest(data, countMessages(data));
-    latest = data.items;
     drawReceiver(data.receiver);
-    frame(data);
-    render();
+    if (!playback) {
+      latest = data.items;
+      frame(data);
+      render();
+    }
     drawTurns(data);
+    drawHistory(data.history);
     drawAlarm(data);
-    if (needTrails) { await loadTrails(); needTrails = false; render(); }
+    if (needTrails && !playback) { await loadTrails(); needTrails = false; render(); }
     const stalled = Date.now() - lastChange > 5000;
-    $('status').className = data.problem || stalled ? 'lost' : '';
     $('live').className = data.problem || stalled ? 'pill lost' : 'pill';
     $('live').textContent = data.problem ? 'Reconnecting' : stalled ? 'No signal' : 'Live';
-    $('status').textContent = data.problem ? data.problem[0].toUpperCase() + data.problem.slice(1) + '. Reconnecting…' : stalled ? 'No new signal data' :
+    if (!playback) $('status').className = data.problem || stalled ? 'lost' : '';
+    if (!playback) $('status').textContent = data.problem ? data.problem[0].toUpperCase() + data.problem.slice(1) + '. Reconnecting…' : stalled ? 'No new signal data' :
       mode === 'both' ? `${latest.filter(a => !isShip(a)).length} aircraft and ${latest.filter(isShip).length} ships heard` + (turn ? `. Now listening for ${turn}.` : '')
         : `${latest.length} heard, ${planes.size} with a position`;
   } catch {
     $('live').className = 'pill lost';
     $('live').textContent = 'No contact';
-    $('status').className = 'lost';
-    $('status').textContent = 'Lost contact with the tracker. Is it still running?';
+    if (!playback) $('status').className = 'lost';
+    if (!playback) $('status').textContent = 'Lost contact with the tracker. Is it still running?';
     needTrails = true;
   }
   setTimeout(update, 1000);

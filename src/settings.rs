@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 
 use crate::aircraft::cpr::LatLon;
 use crate::feed::FeedChoice;
+use crate::history::HistoryChoice;
 use crate::lookup::{LookupChoice, Usage};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -194,6 +195,26 @@ impl Settings {
         let path = self.turns_path();
         fs::create_dir_all(path.parent().unwrap_or(&path))
             .and_then(|_| fs::write(&path, turns.to_json().to_string()))
+            .with_context(|| format!("could not update {}", path.display()))
+    }
+
+    pub fn history_folder(&self) -> PathBuf {
+        self.0.with_file_name("history")
+    }
+
+    fn history_path(&self) -> PathBuf {
+        self.0.with_file_name("history.json")
+    }
+
+    pub fn load_history(&self) -> HistoryChoice {
+        let text = fs::read_to_string(self.history_path()).unwrap_or_default();
+        serde_json::from_str(&text).ok().as_ref().and_then(HistoryChoice::parse).unwrap_or_default()
+    }
+
+    pub fn save_history(&self, choice: HistoryChoice) -> Result<()> {
+        let path = self.history_path();
+        fs::create_dir_all(path.parent().unwrap_or(&path))
+            .and_then(|_| fs::write(&path, choice.to_json().to_string()))
             .with_context(|| format!("could not update {}", path.display()))
     }
 

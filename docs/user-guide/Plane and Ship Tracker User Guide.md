@@ -2,9 +2,9 @@
 File: Plane and Ship Tracker User Guide.md
 Description: User guide for Plane and Ship Tracker (source of the PDF; tools/generate_user_guide_pdf.py builds it)
 Created: 2026-12-23 22:05 (UTC)
-Last modified: 2026-12-30 10:28 (UTC)
+Last modified: 2026-12-30 10:41 (UTC)
 Change log:
-  2026-12-30 10:28 - Version 0.4: emergencies (7.6), turn lengths (11.1), MLAT (5.8)
+  2026-12-30 10:28 - Version 0.4: emergencies (7.6), history (7.7), turn lengths (11.1), MLAT (5.8)
   2026-12-28 11:52 - Version 0.3.1: ship feeding proven with MarineTraffic (5.7), checking a feed (14.4), version in Tools and download names
   2026-12-26 11:06 - Version 0.3: two route databases (8.1), FlightAware lookups (8.3), your own source (8.4)
   2026-12-25 12:26 - Version 0.2: Pi station step by step (5.6), feeding other sites (5.7)
@@ -408,6 +408,20 @@ The range rings are at 50, 100 and 150 nautical miles for aircraft, and 10, 20 a
 
 A code must last at least a second to count, as pilots can pass through 7700 while setting another one. Some are still tests or mistakes. Aircraft are only heard while the tracker is receiving them, so an emergency can be missed during the ships' turn.
 
+### 7.7 History
+
+The tracker keeps where everything was for the last day, so that you can look back. Find **History** under **Tools**.
+
+- **Play back** starts an hour ago, or as far back as there is, at 30 times real speed. Drag the slider or enter a date and time to jump, and choose a speed from 1× to 300×. The list, table, details and filters work as usual. **Back to live** returns to now. Reception, feeds and emergency alerts carry on meanwhile.
+- **Play back** beside an emergency (section 7.6) starts a minute before it was first heard.
+- **Download as CSV** saves the last hour, 6 hours, 24 hours or everything, for a spreadsheet. Times are in UTC. A spreadsheet holds about a million rows, which can be less than a busy three days.
+- **Go back** sets how long it is kept, from 1 to 7 days.
+- **Keep a history** turns it off and on. Turning it off leaves what is already there until it is too old. **Delete the history** removes it at once.
+
+It keeps a position every 10 seconds for each aircraft and 30 for each ship, with the height, speed, direction, squawk and names. Those that never send a position are left out. Tracks show the half hour before. Where one was not heard for over a minute, it is drawn faded along a straight line, up to about six minutes.
+
+A day with 40 aircraft and 17 ships in range at all times takes about 20 MB, or 35 MB as CSV. It never takes more than 500 MB: the oldest goes first. It is written once a minute, to go easy on a Pi's memory card, so a power cut can lose the last minute.
+
 ## 8. Details
 
 Click an aircraft or ship, on the map or in the list, to see its details beside the map. Click it again to close them.
@@ -584,6 +598,7 @@ If it still overloads at low gain, move the antenna away from the transmitter th
 - **Flight routes** chooses where origins and destinations come from (sections 8.1 and 8.4).
 - **FlightAware flights** looks up the aircraft you click (section 8.3).
 - **Taking turns** sets how long one dongle spends on aircraft and on ships (section 11.1).
+- **History** plays back the last day or more, or saves it as CSV (section 7.7).
 - **Emergencies** lists the aircraft heard squawking an emergency (section 7.6).
 - **Feed tracking sites** passes what you receive on to sites such as FlightAware (sections 5.6 and 5.7).
 - **The version** of the tracker that is running is at the bottom, with a link to the latest one.
@@ -647,7 +662,7 @@ In the aircraft table, press **s** to change the sort order and **q** to quit.
 | Windows | `%APPDATA%\plane-ship-tracker` | In the app's own folder |
 | Linux | `~/.config/plane-ship-tracker` | In the app's own folder. In always-on mode: `journalctl -u plane-ship-tracker` |
 
-The settings are your location, what you last viewed, the gain, which dongle does what, how long the turns are, and any feeds. The log of emergencies is kept with them. Delete the folder to start afresh.
+The settings are your location, what you last viewed, the gain, which dongle does what, how long the turns are, and any feeds. The log of emergencies and the **history** folder (section 7.7) are kept with them. Delete the folder to start afresh.
 
 The log is called **Plane and Ship Tracker.log**. Each start begins a new one and keeps the one before as **Plane and Ship Tracker (previous).log**. If the app's folder cannot be written to, the log goes in `%LOCALAPPDATA%\plane-ship-tracker` on Windows or `~/.local/share/plane-ship-tracker` on Linux.
 
@@ -659,6 +674,7 @@ The log is called **Plane and Ship Tracker.log**. Each start begins a new one an
 - **adsbdb.com** is sent the callsigns and addresses of the aircraft you receive, to look them up. **adsb.lol**, which serves the VRS routes, is sent the callsigns only, unless you choose adsbdb alone.
 - **FlightAware**, if you add a key, is sent the registration or callsign of the aircraft you click. **Your own source**, if you add one, is sent callsigns. Neither is sent your location.
 - **Ships** are never looked up.
+- **The history** stays on the computer that runs the tracker (section 7.7). With `share`, others on your home network can see it and change it, like the other settings.
 - **Feeding is off** unless you turn it on. It passes on the messages you receive, but not your location (section 5.7).
 
 ### 14.3 Troubleshooting
@@ -742,6 +758,7 @@ It is not affiliated with any of these projects, or with the makers of the dongl
 ### 16.1 Version 0.4
 
 - Emergency alerts: a pulsing ring, a banner and an optional alarm for squawk 7700, and a log that downloads as CSV (section 7.6).
+- A history of the last day or more, to play back on the map or save as CSV (section 7.7).
 - You can choose how long one dongle spends on aircraft and on ships (section 11.1).
 - Much finer message timing for feeders, for trying MLAT (section 5.8).
 - Automatic gain no longer interrupts reception when it makes a change.

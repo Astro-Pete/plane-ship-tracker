@@ -33,6 +33,8 @@ on your computer and shows them in your web browser. The decoders are its own, w
 - **Filters and a full table:** search for `helicopter`, `airbus spain` or `fishing`.
 - **Emergency alerts:** an aircraft squawking 7700 gets a pulsing red ring and, if you like, an alarm sound. Emergencies are
   logged, and the log downloads as a CSV file.
+- **History:** play back the last day or more on the map at up to 300 times speed, or download it as a CSV file. It stays on
+  your computer, and can be turned off.
 - **Signal display** with a spectrum, waterfall and automatic gain, to get the best from your antenna.
 - **Reception test and antenna calculator**, to compare antennas and places.
 - **Always on:** leave a Raspberry Pi by the antenna and open the map on any phone or computer at home.

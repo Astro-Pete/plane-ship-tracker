@@ -3,6 +3,7 @@ pub mod aircraft;
 pub mod emergencies;
 pub mod feed;
 pub mod gain;
+pub mod history;
 pub mod launcher;
 pub mod log;
 pub mod lookup;

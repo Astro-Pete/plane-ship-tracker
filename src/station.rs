@@ -180,9 +180,11 @@ pub fn run(hub: &Arc<Hub>, dongles: Arc<dyn Dongles>, timing: Timing, keep_going
             boats.expire(now);
             boats.problem = problem;
         }
+        hub.history.lock().unwrap().check(&hub.aircraft, &hub.ships);
         thread::sleep(TICK);
     }
     running.iter_mut().for_each(stop);
+    hub.history.lock().unwrap().save(0);
 }
 
 /// The dongle receiving this kind.

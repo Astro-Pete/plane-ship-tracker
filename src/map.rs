@@ -16,6 +16,7 @@ use crate::emergencies::Emergencies;
 use crate::feed::{BEAST_PORT, FeedChoice, Feeds};
 use crate::presence::Presence;
 use crate::gain::GainControl;
+use crate::history::{self, History, HistoryChoice};
 use crate::lookup::{Lookups, is_callsign};
 use crate::settings::{self, Jobs, Mode, Settings, Turns};
 use crate::ships;
@@ -46,6 +47,8 @@ pub struct Hub {
     /// How long a dongle doing both spends on each.
     pub turns: Mutex<Turns>,
     pub emergencies: Mutex<Emergencies>,
+    /// Locked before the trackers, never while holding one.
+    pub history: Mutex<History>,
     /// The signal on each band.
     pub aircraft_signal: Arc<Monitor>,
     pub ships_signal: Arc<Monitor>,
@@ -70,6 +73,7 @@ impl Hub {
             turn: Mutex::default(),
             turns: Mutex::new(settings.load_turns()),
             emergencies: Mutex::new(Emergencies::new(settings.clone())),
+            history: Mutex::new(History::new(settings.clone())),
             aircraft_signal: Arc::new(aircraft::monitor()),
             ships_signal: Arc::new(ships::monitor()),
             gains: settings.load_gains().map(|g| Arc::new(GainControl::new(g))),
@@ -155,6 +159,15 @@ fn answer(hub: &Hub, access: &Access, mut request: Request) {
     if allowed && request.url() == "/api/alive" {
         return hold_open(request, &hub.presence);
     }
+    if allowed && *request.method() == Method::Get && request.url().split('?').next() == Some("/history.csv") {
+        let (from, to) = period(request.url());
+        let csv = hub.history.lock().unwrap().csv(from, to);
+        let header = |k: &str, v: &str| Header::from_bytes(k, v).expect("static header");
+        let headers = vec![header("Content-Type", "text/csv; charset=utf-8"), header("Cache-Control", "no-store")];
+        // The length is not known until it has all been read.
+        let _ = request.respond(Response::new(200.into(), headers, csv, None, None));
+        return;
+    }
     let (status, content_type, body) = if !allowed {
         (403, "text/plain", "Forbidden".into())
     } else if *request.method() == Method::Post {
@@ -234,6 +247,12 @@ fn change(hub: &Hub, url: &str, content_type: &str, body: &str) -> Reply {
         },
         // Forgets them all.
         ("/api/emergencies", Ok(Value::Null)) if hub.switchable => hub.emergencies.lock().unwrap().clear(),
+        // For example {"on": true, "days": 1}, or null to delete it all.
+        ("/api/history", Ok(Value::Null)) if hub.switchable => hub.history.lock().unwrap().clear(),
+        ("/api/history", Ok(v)) if hub.switchable => match HistoryChoice::parse(&v) {
+            Some(choice) => hub.history.lock().unwrap().choose(choice),
+            None => return (400, "text/plain", "keep it for 1 to 7 days".into()),
+        },
         // For example {"aircraft": true, "ships": ["host:port"]}
         ("/api/feed", Ok(v)) if hub.switchable => match FeedChoice::parse(&v) {
             Some(choice) => hub.set_feed(choice),
@@ -277,6 +296,7 @@ fn respond(hub: &Hub, url: &str) -> Reply {
         "/api/spectrum" => (200, JSON, spectrum(hub, url).to_string()),
         "/api/emergencies" => (200, JSON, hub.emergencies.lock().unwrap().list().to_string()),
         "/emergencies.csv" => (200, "text/csv; charset=utf-8", hub.emergencies.lock().unwrap().csv()),
+        "/api/history" => (200, JSON, past(hub, url).to_string()),
         "/api/trails" => (200, JSON, trails(hub).to_string()),
         _ => (404, "text/plain", "Not found".into()),
     }
@@ -290,14 +310,28 @@ fn gain(control: &GainControl) -> Value {
     json!({ "auto": choice.auto, "db": tenths(choice.db), "steps": steps })
 }
 
+fn option<'a>(url: &'a str, name: &str) -> Option<&'a str> {
+    let (_, query) = url.split_once('?')?;
+    query.split('&').find_map(|part| part.strip_prefix(name)?.strip_prefix('='))
+}
+
 /// For example /api/spectrum?of=ships&after=120
 fn spectrum(hub: &Hub, url: &str) -> Value {
-    let option = |name: &str| {
-        let (_, query) = url.split_once('?')?;
-        query.split('&').find_map(|part| part.strip_prefix(name)?.strip_prefix('='))
-    };
-    let monitor = if option("of") == Some("ships") { &hub.ships_signal } else { &hub.aircraft_signal };
-    monitor.rows_after(option("after").and_then(|n| n.parse().ok()).unwrap_or(0))
+    let monitor = if option(url, "of") == Some("ships") { &hub.ships_signal } else { &hub.aircraft_signal };
+    monitor.rows_after(option(url, "after").and_then(|n| n.parse().ok()).unwrap_or(0))
+}
+
+/// For example /history.csv?from=1798761599&to=1798765199, either of which may be left out.
+fn period(url: &str) -> (u64, u64) {
+    let time = |name| option(url, name).and_then(|t| t.parse().ok());
+    (time("from").unwrap_or(0), time("to").unwrap_or(u64::MAX))
+}
+
+/// The hour that includes a time, for example /api/history?at=1798761599
+fn past(hub: &Hub, url: &str) -> Value {
+    let time = option(url, "at").and_then(|t| t.parse().ok()).unwrap_or(0);
+    let found = hub.history.lock().unwrap().hour(time);
+    found.map_or(Value::Null, |(hour, path)| history::hour_json(hour, &path))
 }
 
 fn state(hub: &Hub) -> Value {
@@ -340,6 +374,7 @@ fn state(hub: &Hub) -> Value {
         // Whatever is being viewed.
         "alerts": alerts(&hub.aircraft.lock().unwrap()),
         "emergencies": hub.emergencies.lock().unwrap().count(),
+        "history": hub.switchable.then(|| hub.history.lock().unwrap().state()),
         "signal": { "aircraft": hub.aircraft_signal.summary(), "ships": hub.ships_signal.summary() },
         // The steps are empty until a dongle has been opened.
         "gain": { "aircraft": gain(&hub.gains[0]), "ships": gain(&hub.gains[1]) },
@@ -536,6 +571,28 @@ mod tests {
         h.switchable = false;
         assert_eq!(post(&h, r#"{"aircraft":60,"ships":15}"#), 404);
         assert_eq!(change(&h, "/api/emergencies", JSON, "null").0, 404);
+    }
+
+    #[test]
+    fn history_is_kept_until_switched_off() {
+        let mut h = hub("history");
+        let post = |h: &Hub, body| change(h, "/api/history", JSON, body).0;
+        h.history.lock().unwrap().check(&h.aircraft, &h.ships);
+        let v = get(&h, "/api/state");
+        assert_eq!((&v["history"]["on"], &v["history"]["days"]), (&json!(true), &json!(1)));
+        let at = v["history"]["first"].as_u64().unwrap();
+        let hour = get(&h, &format!("/api/history?at={at}"));
+        assert_eq!(hour["items"].as_object().unwrap().len(), 2, "{hour}");
+        assert_eq!(hour["items"]["477553000"]["details"][0][1]["status"], "Moored");
+        assert!(get(&h, "/api/history?at=5").is_null() && get(&h, "/api/history?at=x").is_null());
+        assert_eq!(period("/history.csv?from=5&to=9"), (5, 9));
+        assert_eq!(post(&h, r#"{"on":false,"days":3}"#), 200);
+        assert_eq!(h.settings.load_history(), HistoryChoice { on: false, days: 3 });
+        assert_eq!(post(&h, r#"{"on":true,"days":8}"#), 400);
+        assert_eq!(post(&h, "null"), 200);
+        assert!(get(&h, "/api/state")["history"]["first"].is_null());
+        h.switchable = false;
+        assert_eq!(post(&h, "null"), 404);
     }
 
     #[test]
