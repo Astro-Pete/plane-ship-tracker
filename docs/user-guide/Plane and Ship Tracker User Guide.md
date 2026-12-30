@@ -2,7 +2,7 @@
 File: Plane and Ship Tracker User Guide.md
 Description: User guide for Plane and Ship Tracker (source of the PDF; tools/generate_user_guide_pdf.py builds it)
 Created: 2026-12-23 22:05 (UTC)
-Last modified: 2026-12-30 15:24 (UTC)
+Last modified: 2026-12-30 15:54 (UTC)
 Change log:
   2026-12-30 10:28 - Version 0.4: emergencies (7.6), history (7.7), turn lengths (11.1), MLAT (5.8)
   2026-12-28 11:52 - Version 0.3.1: ship feeding proven with MarineTraffic (5.7), checking a feed (14.4), version in Tools and download names
@@ -417,6 +417,8 @@ The range rings are at 50, 100 and 150 nautical miles for aircraft, and 10, 20 a
 - **The banner** shows on every page. **Show** goes to the aircraft, and **Dismiss** hides the banner and stops the alarm for that aircraft.
 - **The alarm** is off until you turn on **Sound an alarm** in **Settings**, which also plays it once. It repeats every 10 seconds. Browsers only allow sound after you have clicked somewhere on the page, so click once after opening it.
 - **The log** is at the bottom of **Tools**. It shows when each was first heard, for how long, and the last known height and position. It is kept when the tracker restarts, and holds the last 1,000. **Download as CSV** saves it for a spreadsheet.
+
+![A real aircraft squawking 7700, with its ring, the banner and its details.](assets/emergency.jpg)
 
 A code must last at least a second to count, as pilots can pass through 7700 while setting another one. Some are still tests or mistakes. Aircraft are only heard while the tracker is receiving them, so an emergency can be missed during the ships' turn.
 
