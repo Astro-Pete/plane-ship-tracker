@@ -2,7 +2,7 @@
 File: Plane and Ship Tracker User Guide.md
 Description: User guide for Plane and Ship Tracker (source of the PDF; tools/generate_user_guide_pdf.py builds it)
 Created: 2026-12-23 22:05 (UTC)
-Last modified: 2026-12-30 10:41 (UTC)
+Last modified: 2026-12-30 11:15 (UTC)
 Change log:
   2026-12-30 10:28 - Version 0.4: emergencies (7.6), history (7.7), turn lengths (11.1), MLAT (5.8)
   2026-12-28 11:52 - Version 0.3.1: ship feeding proven with MarineTraffic (5.7), checking a feed (14.4), version in Tools and download names
@@ -426,6 +426,8 @@ A day with 40 aircraft and 17 ships in range at all times takes about 20 MB, or 
 
 Click an aircraft or ship, on the map or in the list, to see its details beside the map. Click it again to close them.
 
+The **copy** button in the top right corner copies all of them, with the time, to paste into another app. In a spreadsheet they fill two columns. To copy only part, select it: the details stop updating until you click elsewhere.
+
 ### 8.1 Aircraft
 
 ![The details of an aircraft, with its route, model and owner.](assets/details-aircraft.png)
@@ -760,6 +762,7 @@ It is not affiliated with any of these projects, or with the makers of the dongl
 - Emergency alerts: a pulsing ring, a banner and an optional alarm for squawk 7700, and a log that downloads as CSV (section 7.6).
 - A history of the last day or more, to play back on the map or save as CSV (section 7.7).
 - You can choose how long one dongle spends on aircraft and on ships (section 11.1).
+- A button to copy an aircraft's or ship's details (section 8), and a page that responds better to clicks.
 - Much finer message timing for feeders, for trying MLAT (section 5.8).
 - Automatic gain no longer interrupts reception when it makes a change.
 

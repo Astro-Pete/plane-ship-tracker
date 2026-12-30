@@ -113,7 +113,12 @@
   #details p { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
   #details p.warning { color: var(--caution); }
   a { color: var(--accent); }
-  #details h2 { margin-bottom: 7px; }
+  #details h2 { margin-bottom: 7px; padding-right: 36px; }
+  #copy { float: right; display: grid; place-items: center; width: 34px; height: 34px; margin: -5px -6px 0 0; padding: 7px; border: 0; border-radius: 9px; background: none; color: var(--muted); }
+  #copy:hover { background: var(--raised); color: var(--text); }
+  #copy.done { color: var(--good); }
+  #copy svg { width: 20px; height: 20px; }
+  .offscreen { position: fixed; top: 0; left: -999px; }
   .facts { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0; }
   .facts dt { color: var(--muted); }
   .facts dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
@@ -677,8 +682,10 @@ function drawPlane(a, show) {
   }
   // Estimates are drawn dashed and never join the track.
   const guess = estimate(a);
-  p.marker.setLatLng(guess || a.position);
-  p.guess.setLatLngs(guess ? [a.position, guess] : []);
+  const at = guess || a.position;
+  if (!p.marker.getLatLng().equals(at, 0)) p.marker.setLatLng(at);
+  if (guess || p.guessed) p.guess.setLatLngs(guess ? [a.position, guess] : []);
+  p.guessed = !!guess;
   // Filtered-out aircraft stay up to date, so their tracks are complete when shown again.
   if (p.shown !== show) {
     p.shown = show;
@@ -686,11 +693,15 @@ function drawPlane(a, show) {
     else removePlane(p);
   }
   const isSelected = selected === a.id;
-  p.line.setStyle({ color: colour(a), weight: isSelected ? 4 : 2 });
-  p.guess.setStyle({ color: colour(a) });
-  p.marker.setTooltipContent(name(a));
-  p.marker.setZIndexOffset(a.alert === '7700' ? 2000 : isSelected ? 1000 : 0);
-  p.marker.getElement()?.setAttribute('title', name(a));
+  const style = colour(a) + isSelected;
+  if (p.style !== style) {
+    p.style = style;
+    p.line.setStyle({ color: colour(a), weight: isSelected ? 4 : 2 });
+    p.guess.setStyle({ color: colour(a) });
+  }
+  if (p.marker.getTooltip().getContent() !== name(a)) p.marker.setTooltipContent(name(a));
+  const height = a.alert === '7700' ? 2000 : isSelected ? 1000 : 0;
+  if (p.marker.options.zIndexOffset !== height) p.marker.setZIndexOffset(height);
   p.marker.getTooltip().getElement()?.classList.toggle('chosen', isSelected);
   const classes = 'plane' + (a.position_age > staleAfter(a) ? ' stale' : '') + (guess || a.between ? ' estimated' : '') + (isSelected ? ' selected' : '') + (a.alert === '7700' ? ' alarm' : '');
   const kind = shapeOf(a), size = kind.size || 30, heading = direction(a);
@@ -698,11 +709,19 @@ function drawPlane(a, show) {
   const shape = kind.upright ? kind.draw(colour(a)) : heading == null ? CIRCLE(colour(a)) :
     `<g transform="rotate(${Math.round(heading)} 16 16)">${kind.draw(colour(a))}</g>`;
   const html = `<svg viewBox="0 0 32 32">${shape}</svg>`;
-  // Replacing the icon discards its element, so only do it when something changed.
+  // Leaflet would replace the whole element, so change what is in it unless its size differs.
   if (p.icon !== classes + html) {
-    p.icon = classes + html;
-    p.marker.setIcon(L.divIcon({ className: classes, html, iconSize: [size, size] }));
+    const icon = L.divIcon({ className: classes, html, iconSize: [size, size] }), el = p.marker.getElement();
+    if (el && p.size === size) {
+      p.marker.options.icon = icon; // For when it is next put on the map.
+      el.classList.remove(...p.classes.split(' '));
+      el.classList.add(...classes.split(' '));
+      if (p.html !== html) el.innerHTML = html;
+    } else p.marker.setIcon(icon);
+    Object.assign(p, { icon: classes + html, classes, html, size });
   }
+  const drawn = p.marker.getElement();
+  if (drawn && drawn.title !== name(a)) drawn.title = name(a);
 }
 
 function element(tag, props, ...children) {
@@ -712,7 +731,40 @@ function element(tag, props, ...children) {
 }
 
 const rows = new Map(); // Rows are reused so clicks and keyboard focus survive updates.
+// The page is drawn again every second, so leave whatever has not changed alone. Replacing
+// something while it is being clicked or selected loses the click or the selection.
+const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+const setProperty = (el, name, value) => { if (el[name] !== value) el[name] = value; };
+/** Makes what is in `parent` look like `fresh`, changing only what differs. Clicks inside are handled by the parent. */
+function refresh(parent, fresh) {
+  fresh.forEach((node, i) => {
+    const old = parent.childNodes[i];
+    if (!old) parent.append(node);
+    else if (old.isEqualNode(node)) return;
+    else if (old.nodeName !== node.nodeName) old.replaceWith(node);
+    else if (node.nodeType !== Node.ELEMENT_NODE) old.data = node.data;
+    else {
+      for (const { name } of [...old.attributes]) if (!node.hasAttribute(name)) old.removeAttribute(name);
+      for (const { name, value } of node.attributes) if (old.getAttribute(name) !== value) old.setAttribute(name, value);
+      refresh(old, [...node.childNodes]);
+    }
+  });
+  while (parent.childNodes.length > fresh.length) parent.lastChild.remove();
+}
+// Hold still while the mouse or a finger is down, for the same reason. Not for long, in case its release is missed.
+const HOLD_MS = 3000;
+let pressed = 0, overdue = false;
+document.addEventListener('pointerdown', e => { if (!e.target.closest?.('input, select')) pressed = Date.now(); }, true);
+for (const type of ['pointerup', 'pointercancel']) {
+  window.addEventListener(type, () => {
+    pressed = 0;
+    // After the click itself.
+    if (overdue) setTimeout(() => { if (overdue && FIELDS) render(); });
+  }, true);
+}
+
 function drawList() {
+  if (view === 'table') return; // It is hidden.
   const sorted = [...visible].sort((a, b) =>
     (a.position == null) - (b.position == null) || name(a).localeCompare(name(b)));
   for (const [id, row] of rows) {
@@ -725,23 +777,22 @@ function drawList() {
         element('i', { className: 'kind' }), element('b'), element('span'), element('span'));
       rows.set(a.id, row);
     }
-    row.className = [a.position ? '' : 'nofix', a.emergency ? 'emergency' : '', selected === a.id ? 'selected' : ''].join(' ');
+    setProperty(row, 'className', [a.position ? '' : 'nofix', a.emergency ? 'emergency' : '', selected === a.id ? 'selected' : ''].join(' '));
     const label = isShip(a) ? a.type || a.station : KINDS[kindOf(a)]?.label;
-    row.title = (label || 'Kind not known') + (a.position ? '' : ', no position received yet');
+    setProperty(row, 'title', (label || 'Kind not known') + (a.position ? '' : ', no position received yet'));
     const [icon, title, middle, speed] = row.children;
     const svg = `<svg viewBox="0 0 32 32">${shapeOf(a).draw(colour(a))}</svg>`;
     if (row.icon !== svg) { row.icon = svg; icon.innerHTML = svg; }
-    title.textContent = name(a);
-    middle.textContent = isShip(a) ? '' : altitude(a);
-    speed.textContent = a.speed_kt == null ? '–' : (isShip(a) ? a.speed_kt.toFixed(1) : number(a.speed_kt)) + ' kt';
+    setText(title, name(a));
+    setText(middle, isShip(a) ? '' : altitude(a));
+    setText(speed, a.speed_kt == null ? '–' : (isShip(a) ? a.speed_kt.toFixed(1) : number(a.speed_kt)) + ' kt');
     if ($('list').children[i] !== row) $('list').insertBefore(row, $('list').children[i] || null);
   });
-  $('empty')?.remove();
-  if (visible.length) return;
+  if (visible.length) return $('empty')?.remove();
   const things = mode === 'both' ? 'aircraft or ships' : mode;
   const antenna = { aircraft: 'This needs an antenna for 1090 MHz.', ships: 'This needs an antenna for 162 MHz.', both: 'Each needs its own antenna.' };
   const nothing = latest.length ? `No ${things} match the filters.` : `No ${things} heard yet. ${antenna[mode]}`;
-  $('list').append(element('div', { id: 'empty', textContent: nothing }));
+  if ($('empty')) setText($('empty'), nothing); else $('list').append(element('div', { id: 'empty', textContent: nothing }));
 }
 
 // Aircraft details, airlines and flight numbers come from adsbdb.com. Routes come from there and from the
@@ -1117,7 +1168,7 @@ function applyFilters() {
     const values = [...new Set(latest.map(FIELDS[key].value).filter(known))].sort();
     if (list.values !== values.join('|')) {
       list.values = values.join('|');
-      list.replaceChildren(...values.map(value => element('option', { value })));
+      refresh(list, values.map(value => element('option', { value })));
     }
   }
 }
@@ -1156,7 +1207,7 @@ function drawTable() {
   for (const [key, th] of headings) {
     const sorted = key === sortKey;
     th.ariaSort = sorted ? (sortDown ? 'descending' : 'ascending') : 'none';
-    th.firstChild.textContent = FIELDS[key].label + (sorted ? (sortDown ? ' ▼' : ' ▲') : '');
+    setText(th.firstChild, FIELDS[key].label + (sorted ? (sortDown ? ' ▼' : ' ▲') : ''));
   }
   for (const [id, row] of tableRows) {
     if (!visible.some(a => a.id === id)) { row.remove(); tableRows.delete(id); }
@@ -1168,13 +1219,13 @@ function drawTable() {
         element('td', { className: f.number ? 'number' : '' }, ...(n ? [] : [element('button', { type: 'button' })]))));
       tableRows.set(a.id, row);
     }
-    row.className = [selected === a.id ? 'selected' : '', a.age > staleAfter(a) ? 'stale' : '', a.emergency ? 'emergency' : ''].join(' ');
+    setProperty(row, 'className', [selected === a.id ? 'selected' : '', a.age > staleAfter(a) ? 'stale' : '', a.emergency ? 'emergency' : ''].join(' '));
     Object.values(FIELDS).forEach((f, n) => {
       const value = f.value(a);
       // Without a callsign or name yet, they go by their number, as elsewhere.
       const text = n === 0 ? name(a) : known(value) ? f.text(value, a) : f.source?.(a).state === 'loading' ? '…' : '–';
       const cell = n ? row.children[n] : row.children[0].firstChild;
-      if (cell.textContent !== text) cell.textContent = text; // Leaves any text selection alone.
+      setText(cell, text);
     });
     if (tableBody.children[i] !== row) tableBody.insertBefore(row, tableBody.children[i] || null);
   });
@@ -1234,11 +1285,46 @@ function airframeFacts(a, airframe) {
   ];
 }
 
-function showFacts(a, facts) {
-  $('details').replaceChildren(
-    element('h2', { textContent: name(a) }),
-    element('dl', { className: 'facts' }, ...facts.flatMap(([k, v]) => [element('dt', { textContent: k }), element('dd', { textContent: v })])));
+const COPY = '<svg class="line" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4V6a2 2 0 0 1 2-2h9v1"/></svg>';
+const TICK = '<svg class="line" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+let copied = 0, copyable = null; // When the copy button was last used, and what it copies.
+function showDetails(a, facts, notes) {
+  copyable = { title: name(a), facts, notes: notes.filter(n => n.className === 'warning').map(n => n.textContent) };
+  // Leave a selection alone until it is finished with, so that it can be copied.
+  const chosen = getSelection();
+  if ($('details').of === a.id && !chosen.isCollapsed && $('details').contains(chosen.anchorNode)) return;
+  $('details').of = a.id;
+  const done = Date.now() - copied < 1500, label = done ? 'Copied' : 'Copy these details';
+  const button = element('button', { type: 'button', id: 'copy', className: done ? 'done' : '', title: label, innerHTML: done ? TICK : COPY });
+  button.setAttribute('aria-label', label);
+  refresh($('details'), [button, element('h2', { textContent: name(a) }),
+    element('dl', { className: 'facts' }, ...facts.flatMap(([k, v]) => [element('dt', { textContent: k }), element('dd', { textContent: v })])), ...notes]);
 }
+/** As lines of text, and as a table for spreadsheets and documents. */
+function copyDetails() {
+  const time = new Date(playback ? playback.t * 1000 : Date.now()).toLocaleString('en-GB');
+  const { title, facts, notes } = copyable, rows = [['Name', title], ...facts, ['Time', time], ...notes.map(n => ['Note', n])];
+  const table = element('table', {}, ...rows.map(row => element('tr', {}, ...row.map(textContent => element('td', { textContent })))));
+  // The newer way to copy is refused on the plain http addresses used on a home network.
+  const fill = e => {
+    e.preventDefault();
+    e.clipboardData.setData('text/plain', rows.map(([k, v]) => `${k}: ${v}`).join('\n'));
+    e.clipboardData.setData('text/html', table.outerHTML);
+  };
+  const box = element('textarea', { value: title, className: 'offscreen' }), focused = document.activeElement;
+  document.body.append(box);
+  box.select();
+  document.addEventListener('copy', fill, { once: true });
+  const worked = document.execCommand('copy');
+  document.removeEventListener('copy', fill);
+  box.remove();
+  focused?.focus({ preventScroll: true });
+  if (!worked) return complain('This browser did not allow copying. Select the text and copy it instead.');
+  copied = Date.now();
+  render();
+  setTimeout(render, 1600);
+}
+$('details').onclick = e => { if (e.target.closest('#copy')) copyDetails(); };
 
 function drawDetails() {
   const a = visible.find(x => x.id === selected);
@@ -1247,9 +1333,7 @@ function drawDetails() {
   if (isShip(a)) {
     const shown = Object.values(SHIP_FIELDS).slice(1).map(f => [f.label, f.value(a), f])
       .filter(([, value]) => known(value)).map(([label, value, f]) => [label, f.text(value, a)]);
-    showFacts(a, shown);
-    if (!a.name) $('details').append(element('p', { textContent: 'Ships send their name, type and destination every six minutes.' }));
-    return;
+    return showDetails(a, shown, a.name ? [] : [element('p', { textContent: 'Ships send their name, type and destination every six minutes.' })]);
   }
   lookUpRoutes(a.callsign);
   const airframe = airframeFor(a.id);
@@ -1269,15 +1353,15 @@ function drawDetails() {
     ['Signal', a.rssi_dbfs == null ? null : a.rssi_dbfs.toFixed(1) + ' dB'],
     ['Last heard', Math.round(a.age) + ' s ago'],
   ].filter(f => f[1] != null);
-  showFacts(a, facts);
+  const notes = [];
   const warning = routeWarning(a, route);
-  if (warning) $('details').append(element('p', { className: 'warning', textContent: warning }));
+  if (warning) notes.push(element('p', { className: 'warning', textContent: warning }));
   if (route.rival && !warning) {
     const { source, stops } = route.rival;
-    $('details').append(element('p', { textContent:
+    notes.push(element('p', { textContent:
       `Not certain: ${ROUTE_SOURCES[source].name} has ${airport(stops[0])} to ${airport(stops[stops.length - 1])}, which fits as well.` }));
   }
-  const say = text => $('details').append(element('p', { textContent: text }));
+  const say = text => notes.push(element('p', { textContent: text }));
   if (flight?.state === 'loading') say('Asking FlightAware…');
   if (flight?.state === 'none') say('FlightAware has no flight under way for this aircraft.');
   if (flight?.state === 'limit') say("This month's FlightAware limit is used up. You can change it on the Tools page.");
@@ -1287,10 +1371,13 @@ function drawDetails() {
   const credits = [];
   if (route.state === 'found') credits.push(route.source === 'flightaware' ? 'This flight from ' : 'Route from ', credit(route.source), '. ');
   if (airframe.state === 'found') credits.push('Aircraft details from ', credit('adsbdb'), '.');
-  if (credits.length) $('details').append(element('p', {}, ...credits));
+  if (credits.length) notes.push(element('p', {}, ...credits));
+  showDetails(a, facts, notes);
 }
 
 function render() {
+  overdue = Date.now() - pressed < HOLD_MS;
+  if (overdue) return;
   applyFilters();
   for (const a of latest) if (a.position) drawPlane(a, visible.includes(a));
   for (const [id, p] of planes) {
@@ -1358,10 +1445,14 @@ function setMode(next) {
 const declutter = () => $('map').classList.toggle('uncluttered', mode !== 'aircraft' && map.getZoom() < 15);
 map.on('zoomend', declutter);
 
+let changes = 0, sending = 0; // How many changes have been sent, and how many are not yet answered.
 async function send(path, value) {
+  const changing = path !== '/api/flight' && path !== '/api/route';
+  if (changing) { changes++; sending++; }
   const r = await fetch(path, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value),
-  });
+    ...(changing && { signal: AbortSignal.timeout(15000) }),
+  }).finally(() => { if (changing) sending--; });
   if (!r.ok) throw new Error(await r.text());
   return r.json();
 }
@@ -1447,6 +1538,7 @@ function show(next) {
   if (view === 'map' && p) map.panTo(p.marker.getLatLng());
   if (FIELDS) render();
   if (view === 'signal') pollSignal();
+  if (view === 'device') drawDevice(live);
 }
 function showSettings(on) {
   $('settings').classList.toggle('closed', !on);
@@ -1683,7 +1775,7 @@ function drawMeter(signal) {
   });
   $('meter').title = `Strongest signal in the last ${prefs.hold ? '10 seconds' : 'second'}. Click for the signal display.`;
   $('meter').classList.toggle('strong', heard.some(s => s.clipped > .01));
-  $('meter').querySelector('b').textContent = shown.toFixed(0) + ' dB';
+  setText($('meter').querySelector('b'), shown.toFixed(0) + ' dB');
 }
 
 // ---- Device page ----
@@ -1768,16 +1860,20 @@ async function drawEmergencies() {
   let list;
   try { list = await get('/api/emergencies'); } catch { logged = null; return; }
   $('emergencyCsv').hidden = $('clearEmergencies').hidden = !list.length;
-  if (!list.length) return $('emergencyList').replaceChildren(element('p', { textContent: 'None heard yet.' }));
+  if (!list.length) return refresh($('emergencyList'), [element('p', { textContent: 'None heard yet.' })]);
   const time = t => new Date(t * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const lasted = s => s < 60 ? s + ' s' : Math.round(s / 60) + ' min';
   const line = e => element('tr', {}, ...[time(e.first), lasted(e.last - e.first), `${e.squawk}, ${SQUAWKS[e.squawk]}`, e.callsign || '–', e.id,
     e.altitude_ft == null ? '–' : number(e.altitude_ft) + ' ft', e.position ? e.position.map(v => v.toFixed(3)).join(', ') : '–'].map(textContent => element('td', { textContent })),
-    element('td', {}, ...(e.position && kept?.first <= e.first && e.first <= kept.last ? [element('button', { type: 'button', className: 'button', textContent: 'Play back', onclick: () => startPlayback(e.first - 60, e.id) })] : [])));
-  $('emergencyList').replaceChildren(element('table', {},
+    element('td', {}, ...(e.position && kept?.first <= e.first && e.first <= kept.last ? [element('button', { type: 'button', className: 'button', textContent: 'Play back', value: e.first - 60 + ' ' + e.id })] : [])));
+  refresh($('emergencyList'), [element('table', {},
     element('thead', {}, element('tr', {}, ...['First heard', 'Lasted', 'Squawk', 'Callsign', 'ICAO', 'Altitude', 'Position', ''].map(textContent => element('th', { textContent })))),
-    element('tbody', {}, ...list.reverse().map(line))));
+    element('tbody', {}, ...list.reverse().map(line)))]);
 }
+$('emergencyList').onclick = e => {
+  const [time, id] = e.target.value?.split(' ') || [];
+  if (id) startPlayback(+time, id);
+};
 $('clearEmergencies').onclick = async () => {
   if (!confirm('Clear the log of emergencies? This cannot be undone.')) return;
   try { await send('/api/emergencies', null); logged = null; } catch (error) { complain('Could not clear the log: ' + error.message); }
@@ -1926,7 +2022,7 @@ function stepPlayback() {
     render();
     if (playback.choose && planes.has(playback.choose)) { const id = playback.choose; playback.choose = null; select(id, true); }
   }
-  $('play').textContent = !items ? 'Loading' : playback.playing ? 'Pause' : 'Play';
+  setText($('play'), !items ? 'Loading' : playback.playing ? 'Pause' : 'Play');
   [$('playAt').min, $('playAt').max] = [kept.first, kept.last];
   $('playAt').value = playback.t;
   const date = new Date(playback.t * 1000);
@@ -1950,7 +2046,9 @@ $('playAt').oninput = e => seek(+e.target.value);
 $('playTime').onfocus = () => { if (playback) playback.playing = false; };
 $('playTime').onchange = e => seek(new Date(e.target.value) / 1000);
 
+$('deviceCards').onclick = e => { if (e.target.value === 'swap') swapDongles(); };
 function drawDevice(data) {
+  if (view !== 'device' || !data.receiving) return;
   const { aircraft, ships } = data.receiving, two = aircraft && ships && aircraft !== ships;
   const facts = pairs => element('dl', { className: 'facts' }, ...pairs.flatMap(([k, v]) => [element('dt', { textContent: k }), element('dd', { textContent: v })]));
   const card = (label, kinds) => {
@@ -1975,12 +2073,8 @@ function drawDevice(data) {
   cards.push(element('section', { className: 'card' }, element('h2', { textContent: two ? 'Two dongles' : 'Adding a second dongle' }),
     element('p', { textContent: two ? 'Each has its own job. If the antennas are the wrong way round, swap them.'
       : 'With two dongles, aircraft and ships are both received all the time. Plug it in and it is found by itself.' }),
-    ...(two ? [element('div', { className: 'row' }, element('button', { type: 'button', className: 'button main', textContent: 'Swap dongles', onclick: swapDongles }))] : [])));
-  // Leave the page alone unless something changed, so that a click is never lost.
-  const text = cards.map(c => c.textContent).join('|');
-  if ($('deviceCards').text === text) return;
-  $('deviceCards').text = text;
-  $('deviceCards').replaceChildren(...cards);
+    ...(two ? [element('div', { className: 'row' }, element('button', { type: 'button', className: 'button main', textContent: 'Swap dongles', value: 'swap' }))] : [])));
+  refresh($('deviceCards'), cards);
 }
 // ---- Feeding other sites ----
 let feedShips = null;
@@ -2157,7 +2251,9 @@ function runTest(data, fresh) {
 let needTrails = true, lastNow = null, lastChange = Date.now();
 async function update() {
   try {
-    const data = await get('/api/state');
+    const before = sending ? -1 : changes, data = await get('/api/state');
+    // Out of date if something was changed meanwhile, and would put the old choice back for a moment.
+    if (changes !== before) return void setTimeout(update, 100);
     if (data.now !== lastNow) { lastNow = data.now; lastChange = Date.now(); }
     live = data;
     if (!FIELDS || !playback && data.mode !== mode) setMode(data.mode);
@@ -2182,11 +2278,11 @@ async function update() {
     if (needTrails && !playback) { await loadTrails(); needTrails = false; render(); }
     const stalled = Date.now() - lastChange > 5000;
     $('live').className = data.problem || stalled ? 'pill lost' : 'pill';
-    $('live').textContent = data.problem ? 'Reconnecting' : stalled ? 'No signal' : 'Live';
+    setText($('live'), data.problem ? 'Reconnecting' : stalled ? 'No signal' : 'Live');
     if (!playback) $('status').className = data.problem || stalled ? 'lost' : '';
-    if (!playback) $('status').textContent = data.problem ? data.problem[0].toUpperCase() + data.problem.slice(1) + '. Reconnecting…' : stalled ? 'No new signal data' :
+    if (!playback) setText($('status'), data.problem ? data.problem[0].toUpperCase() + data.problem.slice(1) + '. Reconnecting…' : stalled ? 'No new signal data' :
       mode === 'both' ? `${latest.filter(a => !isShip(a)).length} aircraft and ${latest.filter(isShip).length} ships heard` + (turn ? `. Now listening for ${turn}.` : '')
-        : `${latest.length} heard, ${planes.size} with a position`;
+        : `${latest.length} heard, ${planes.size} with a position`);
   } catch {
     $('live').className = 'pill lost';
     $('live').textContent = 'No contact';

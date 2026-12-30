@@ -5,6 +5,8 @@ Live aircraft (ADS-B) and ships (AIS) on a map, from a cheap RTL-SDR dongle.
 - **Emergency log.** Squawks 7700, 7600 and 7500 are kept in **Tools**, across restarts, and download as a CSV file.
 - **History.** The last day, or up to 7, is kept so that you can play it back on the map or download it as CSV. A busy day takes about 20 MB. Turn it off in **Tools** if you do not want it.
 - **Choose the turns.** With one dongle on **Both**, set how long it listens for aircraft and for ships, from 5 to 300 seconds each.
+- **Copy button** for the details of an aircraft or ship, to paste into another app.
+- **A more responsive page.** Only what has changed is redrawn, so that clicks register first time and selected text stays selected.
 - **Much finer message timing** for feeders, as a step towards MLAT. This is new and has not yet been proven with FlightAware.
 - Automatic gain no longer interrupts reception when it makes a change.
 
