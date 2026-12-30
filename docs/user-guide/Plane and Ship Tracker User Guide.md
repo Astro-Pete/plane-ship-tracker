@@ -2,7 +2,7 @@
 File: Plane and Ship Tracker User Guide.md
 Description: User guide for Plane and Ship Tracker (source of the PDF; tools/generate_user_guide_pdf.py builds it)
 Created: 2026-12-23 22:05 (UTC)
-Last modified: 2026-12-30 15:54 (UTC)
+Last modified: 2026-12-30 16:25 (UTC)
 Change log:
   2026-12-30 10:28 - Version 0.4: emergencies (7.6), history (7.7), turn lengths (11.1), MLAT (5.8)
   2026-12-28 11:52 - Version 0.3.1: ship feeding proven with MarineTraffic (5.7), checking a feed (14.4), version in Tools and download names
@@ -406,6 +406,8 @@ The range rings are at 50, 100 and 150 nautical miles for aircraft, and 10, 20 a
 
 **Settings** slides out over whatever is showing. **Auto** follows your computer's light or dark theme. The switches show or hide tracks, names, your location, range rings and the colour key. **Hold peaks for 10 seconds** steadies the signal meter (section 12.3). **Sound an alarm** is for emergencies (section 7.6). These choices are kept in the browser, so each device has its own.
 
+![The Settings panel in the light theme.](assets/settings.png)
+
 ### 7.6 Emergencies
 
 | Squawk | Meaning | What happens |
@@ -416,6 +418,7 @@ The range rings are at 50, 100 and 150 nautical miles for aircraft, and 10, 20 a
 
 - **The banner** shows on every page. **Show** goes to the aircraft, and **Dismiss** hides the banner and stops the alarm for that aircraft.
 - **The alarm** is off until you turn on **Sound an alarm** in **Settings**, which also plays it once. It repeats every 10 seconds. Browsers only allow sound after you have clicked somewhere on the page, so click once after opening it.
+- **Test the sound** in **Settings** plays it at any time, and says if the browser is blocking it. If so, allow sound for the page: in Safari on a Mac, choose **Safari**, then the settings for this website, and set **Auto-Play** to **Allow All Auto-Play**. The sound comes from the device showing the page, not from the Pi.
 - **The log** is at the bottom of **Tools**. It shows when each was first heard, for how long, and the last known height and position. It is kept when the tracker restarts, and holds the last 1,000. **Download as CSV** saves it for a spreadsheet.
 
 ![A real aircraft squawking 7700, with its ring, the banner and its details.](assets/emergency.jpg)
@@ -425,6 +428,8 @@ A code must last at least a second to count, as pilots can pass through 7700 whi
 ### 7.7 History
 
 The tracker keeps where everything was for the last day, so that you can look back. Find **History** under **Tools**.
+
+![Playing back an earlier time on the map, with the time slider and speed below it.](assets/playback.jpg)
 
 - **Play back** starts an hour ago, or as far back as there is, at 30 times real speed. Drag the slider or enter a date and time to jump, and choose a speed from 1× to 300×. The list, table, details and filters work as usual. **Back to live** returns to now. Reception, feeds and emergency alerts carry on meanwhile.
 - **Play back** beside an emergency (section 7.6) starts a minute before it was first heard.
@@ -539,7 +544,7 @@ Click **Both**, and the dongle takes turns: 10 seconds on aircraft, then 20 on s
 
 With two dongles plugged in, one receives aircraft and the other ships, all the time. There is nothing to set up: click **Both** to see them together. **Device** shows which dongle is doing what.
 
-![The Device page with one dongle taking turns. The serial number is hidden here.](assets/device.png)
+![The Device page with two dongles, one for each job. The serial numbers are hidden here.](assets/device.png)
 
 - **If the antennas are the wrong way round**, open **Device** and click **Swap dongles**. The choice is remembered.
 - **You can add the second dongle at any time**, while the app is running.
@@ -607,7 +612,9 @@ If it still overloads at low gain, move the antenna away from the transmitter th
 
 ### 12.5 Tools
 
-![The Tools page, with a feeder connected.](assets/tools.png)
+![The Tools page, with feeders connected. The address for ships is hidden here.](assets/tools.png)
+
+![The rest of the Tools page, with a real emergency in the log.](assets/tools-more.png)
 
 - **Reception test** listens for a minute, then lists the messages, how many aircraft or ships were heard, and the furthest. Name each test to compare antennas or places. Traffic varies, so repeat it a few times.
 - **Antenna length** works out the best length and metal plate size for any frequency.

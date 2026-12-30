@@ -277,6 +277,8 @@
   #settings.closed { translate: 100%; visibility: hidden; }
   #settings header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
   #settings .caps { margin: 18px 0 8px; }
+  #testAlarm { margin-top: 8px; }
+  #alarmText { margin: 8px 0 0; font-size: 13px; }
   #settings .segments { display: flex; border-radius: 13px; }
   #settings .segments button { flex: 1; min-height: 36px; border-radius: 10px; }
   .switch { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; cursor: pointer; }
@@ -440,6 +442,8 @@
     <label class="switch">Colour key<input type="checkbox" role="switch" data-pref="legend"></label>
     <h3 class="caps">Emergencies (squawk 7700)</h3>
     <label class="switch">Sound an alarm<input type="checkbox" role="switch" data-pref="alarm"></label>
+    <button type="button" class="button" id="testAlarm">Test the sound</button>
+    <p id="alarmText" role="status" hidden></p>
     <h3 class="caps">Signal meter</h3>
     <label class="switch">Hold peaks for 10 seconds<input type="checkbox" role="switch" data-pref="hold"></label>
   </section>
@@ -1523,7 +1527,7 @@ $('themes').onclick = e => e.target.value && setPref('theme', e.target.value);
 $('settings').onchange = e => {
   if (!e.target.dataset.pref) return;
   setPref(e.target.dataset.pref, e.target.checked);
-  if (e.target.dataset.pref === 'alarm' && e.target.checked) soundAlarm(); // Lets you hear it, and lets the browser play it later.
+  if (e.target.dataset.pref === 'alarm' && e.target.checked) testAlarm(); // Lets you hear it, and lets the browser play it later.
 };
 $('range').oninput = e => setPref('range', +e.target.value);
 
@@ -1877,22 +1881,42 @@ const SQUAWKS = { 7700: 'emergency', 7600: 'radio failure', 7500: 'unlawful inte
 const ALARM_EVERY_S = 10;
 const dismissed = new Set();
 let alarms = [], alarmed = 0, logged = null, sound = null;
+let blocked = false; // The last alarm made no sound, as far as the page can tell.
 function soundAlarm() {
   try {
     sound ||= new AudioContext();
     sound.resume();
-    const volume = new GainNode(sound, { gain: .25 });
+    const volume = new GainNode(sound, { gain: .25 }), from = sound.currentTime, using = sound;
     volume.connect(sound.destination);
     [880, 660, 880, 660].forEach((frequency, i) => {
-      const tone = new OscillatorNode(sound, { type: 'square', frequency }), at = sound.currentTime + i * .22;
+      const tone = new OscillatorNode(sound, { type: 'square', frequency }), at = from + i * .22;
       tone.connect(volume);
       tone.start(at);
       tone.stop(at + .18);
     });
-  } catch { /* This browser cannot play it. */ }
+    // A blocked or stuck connection does not say so, but its clock stands still.
+    setTimeout(() => { if (using === sound) heard(sound.currentTime > from); }, 700);
+  } catch { heard(false); }
 }
-// Browsers only allow sound once the page has been clicked.
-document.addEventListener('pointerdown', () => { if (prefs.alarm) (sound ||= new AudioContext()).resume(); });
+function heard(ok) {
+  blocked = !ok;
+  $('alarmText').hidden = false;
+  $('alarmText').textContent = ok ? 'Playing. If you hear nothing, check the volume and that this tab is not muted.'
+    : 'The browser is not playing it. Allow this site to play sound in the browser\u2019s settings, then test it again.';
+}
+// Browsers only allow sound from a connection made or resumed by a click. One can also stop working for good, for
+// example when headphones come and go, so a click replaces any that is not running.
+function connectSound(fresh) {
+  if (sound && (fresh || blocked || sound.state !== 'running')) { sound.close().catch(() => {}); sound = null; }
+  try { sound ||= new AudioContext(); sound.resume(); } catch { /* This browser cannot play it. */ }
+}
+function testAlarm() { connectSound(true); soundAlarm(); }
+$('testAlarm').onclick = testAlarm;
+document.addEventListener('click', () => {
+  if (!prefs.alarm) return;
+  connectSound();
+  if (blocked) { blocked = false; alarmed = 0; } // Sounds a waiting alarm at the next update.
+}, true);
 function drawAlarm(data) {
   const now = data.alerts.filter(a => a.squawk === '7700');
   for (const id of dismissed) if (!now.some(a => a.id === id)) dismissed.delete(id);
@@ -1900,7 +1924,7 @@ function drawAlarm(data) {
   $('alarm').hidden = !alarms.length;
   if (alarms.length) {
     const names = alarms.map(a => a.callsign || a.id).join(', ');
-    const silent = prefs.alarm && sound?.state !== 'running' ? ' Click anywhere for the sound.' : '';
+    const silent = prefs.alarm && (blocked || sound?.state !== 'running') ? ' Click anywhere for the sound.' : '';
     const text = `Emergency: ${names} squawking 7700.${silent}`, label = $('alarm').firstChild;
     if (label.textContent !== text) label.textContent = text;
     $('showAlarm').hidden = !live.items.some(a => a.id === alarms[0].id);
