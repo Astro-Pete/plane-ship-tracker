@@ -15,7 +15,7 @@
   <a href="docs/Antenna%20lengths.txt"><b>Antenna lengths</b></a>
 </p>
 
-![The live map with aircraft coloured by altitude, and range rings](docs/user-guide/assets/map-aircraft.jpg)
+![The live map with aircraft coloured by altitude, ships by type, and range rings](docs/user-guide/assets/map-aircraft.jpg)
 
 It receives the signals that aircraft (ADS-B, 1090 MHz) and ships (AIS, 162 MHz) send out themselves, decodes them
 on your computer and shows them in your web browser. The decoders are its own, written in Rust.
@@ -23,6 +23,8 @@ on your computer and shows them in your web browser. The decoders are its own, w
 ## Features
 
 - **Live map** with aircraft coloured by altitude and ships by type, their tracks, and range rings around your home.
+- **Follow a target:** keep an aircraft or ship in the middle of the map, show its track alone, and hide the side panel for a
+  larger map.
 - **One dongle or two.** One can take turns between aircraft and ships; two receive both all the time.
 - **Flight details:** airline, route, model, registration and owner, looked up from [adsbdb](https://www.adsbdb.com)
   and [Virtual Radar Server](https://github.com/vradarserver/standing-data). It picks the route that best fits how the
@@ -47,6 +49,8 @@ on your computer and shows them in your web browser. The decoders are its own, w
 | ![Ships moored in a harbour, with their names](docs/user-guide/assets/map-ships.jpg) | ![Aircraft and ship signals on the waterfall](docs/user-guide/assets/signal.jpg) |
 | **Everything in a table** | **Reception test, antenna lengths and feeding** |
 | ![Aircraft and ships in the table](docs/user-guide/assets/table.png) | ![The Tools page](docs/user-guide/assets/tools.png) |
+| **A larger map, with one track** | **Playing back the history** |
+| ![The map with the side panel hidden and the details over it](docs/user-guide/assets/map-expanded.jpg) | ![An earlier time on the map, with the playback controls](docs/user-guide/assets/playback.jpg) |
 
 ## What you need
 

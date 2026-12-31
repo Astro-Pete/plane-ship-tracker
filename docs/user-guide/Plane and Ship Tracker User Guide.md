@@ -356,7 +356,7 @@ Setting your location in **Tools** puts a house on the map, adds range rings and
 
 ### 7.1 The Window
 
-![The live map in the dark theme, with range rings around the house that marks your location.](assets/map-aircraft.jpg)
+![Aircraft and ships together on the live map, in the dark theme, received with two dongles.](assets/map-aircraft.jpg)
 
 | Part | What it does |
 |---|---|
@@ -369,6 +369,10 @@ Setting your location in **Tools** puts a house on the map, adds range rings and
 | Filter box | Narrows down what is shown (section 9) |
 | List | Everything heard. Click one to select it and centre the map on it |
 | Details | Everything known about the one selected (section 8) |
+
+![The map with the side panel hidden. The details of the selected aircraft are over the map, and only its track is shown.](assets/map-expanded.jpg)
+
+**For a larger map**, click the arrows under **+** and **-**. The details then have a **×** to close them, which also deselects the aircraft or ship.
 
 ### 7.2 Aircraft
 
@@ -410,7 +414,7 @@ The range rings are at 50, 100 and 150 nautical miles for aircraft, and 10, 20 a
 
 **Settings** slides out over whatever is showing. **Auto** follows your computer's light or dark theme. The switches show or hide tracks, names, your location, range rings and the colour key. **Follow the selected target** keeps whatever you select in the middle of the map until you deselect it or select another. You can still zoom, but if you drag the map it moves back. **Hold peaks for 10 seconds** steadies the signal meter (section 12.3). **Sound an alarm** is for emergencies (section 7.6). These choices are kept in the browser, so each device has its own.
 
-![The Settings panel in the light theme.](assets/settings.png)
+![The Settings panel in the dark theme.](assets/settings.png)
 
 ### 7.6 Emergencies
 
@@ -450,7 +454,7 @@ A day with 40 aircraft and 17 ships in range at all times takes about 20 MB, or 
 
 ## 8. Details
 
-Click an aircraft or ship, on the map or in the list, to see its details beside the map. Click it again to close them.
+Click an aircraft or ship, on the map or in the list, to see its details beside the map, or over it if the side panel is hidden (section 7.1). Click it again to close them.
 
 The **copy** button in the top right corner copies all of them, with the time, to paste into another app. In a spreadsheet they fill two columns. To copy only part, select it: the details stop updating until you click elsewhere.
 
