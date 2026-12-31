@@ -124,10 +124,11 @@
   #details p.warning { color: var(--caution); }
   a { color: var(--accent); }
   #details h2 { margin-bottom: 7px; padding-right: 36px; }
-  #copy { float: right; display: grid; place-items: center; width: 34px; height: 34px; margin: -5px -6px 0 0; padding: 7px; border: 0; border-radius: 9px; background: none; color: var(--muted); }
-  #copy:hover { background: var(--raised); color: var(--text); }
+  #copy, #closeDetails { float: right; display: grid; place-items: center; width: 34px; height: 34px; margin: -5px -6px 0 0; padding: 7px; border: 0; border-radius: 9px; background: none; color: var(--muted); }
+  #closeDetails { margin-left: 8px; }
+  #copy:hover, #closeDetails:hover { background: var(--raised); color: var(--text); }
   #copy.done { color: var(--good); }
-  #copy svg { width: 20px; height: 20px; }
+  #copy svg, #closeDetails svg { width: 20px; height: 20px; }
   .offscreen { position: fixed; top: 0; left: -999px; }
   .facts { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0; }
   .facts dt { color: var(--muted); }
@@ -136,6 +137,11 @@
   /* Map */
   main { grid-area: main; min-width: 0; min-height: 0; position: relative; overflow: hidden; }
   #map { position: absolute; inset: 0; background: var(--page); }
+  /* With the side panel hidden, the details open over the map instead, clear of the buttons above. */
+  main > #details { position: absolute; z-index: 1500; left: 12px; bottom: 12px; width: 304px; max-height: calc(100% - 190px); margin: 0; background: var(--panel); box-shadow: var(--shadow); }
+  main > #details h2 { padding-right: 76px; }
+  main:has(> #details:not([hidden])) .leaflet-bottom.leaflet-left { left: 318px; }
+  body.playing main > #details { bottom: 86px; max-height: calc(100% - 264px); }
   .placing, .placing .leaflet-interactive { cursor: crosshair !important; }
   #hint { position: absolute; z-index: 3500; top: 14px; left: 50%; translate: -50%; width: max-content; max-width: calc(100% - 130px); padding: 9px 16px;
     border-radius: 20px; background: var(--accent); color: var(--on-accent); font-weight: 600; box-shadow: var(--shadow); }
@@ -317,6 +323,9 @@
     aside { height: 40vh; height: 40dvh; border-right: 0; border-top: 1px solid var(--line); overflow-y: auto; }
     #details, body[data-view=table] #details { order: -1; max-height: none; overflow: visible; flex: none; margin: 8px 8px 0; }
     #list { flex: none; overflow: visible; }
+    main > #details { left: 8px; right: 8px; bottom: 26px; width: auto; max-height: 42%; margin: 0; overflow-y: auto; }
+    main:has(> #details:not([hidden])) .leaflet-control-scale { display: none; }
+    body.playing main > #details { bottom: 138px; max-height: 34%; }
     #map .legend { display: none; }
     #hint { max-width: calc(100% - 24px); }
     #player { flex-wrap: wrap; }
@@ -496,7 +505,7 @@ widenControl.onAdd = () => {
   return bar;
 };
 widenControl.addTo(map);
-widen.onclick = e => { e.preventDefault(); setPref('wide', !prefs.wide); };
+widen.onclick = e => { e.preventDefault(); setPref('wide', !prefs.wide); if (FIELDS) render(); };
 widen.onkeydown = e => { if (e.key === ' ') { e.preventDefault(); widen.click(); } };
 
 const tracks = L.layerGroup();
@@ -1353,6 +1362,7 @@ function airframeFacts(a, airframe) {
 
 const COPY = '<svg class="line" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4V6a2 2 0 0 1 2-2h9v1"/></svg>';
 const TICK = '<svg class="line" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+const CROSS = '<svg class="line" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 let copied = 0, copyable = null; // When the copy button was last used, and what it copies.
 function showDetails(a, facts, notes) {
   copyable = { title: name(a), facts, notes: notes.filter(n => n.className === 'warning').map(n => n.textContent) };
@@ -1363,7 +1373,13 @@ function showDetails(a, facts, notes) {
   const done = Date.now() - copied < 1500, label = done ? 'Copied' : 'Copy these details';
   const button = element('button', { type: 'button', id: 'copy', className: done ? 'done' : '', title: label, innerHTML: done ? TICK : COPY });
   button.setAttribute('aria-label', label);
-  refresh($('details'), [button, element('h2', { textContent: name(a) }),
+  const buttons = [button];
+  if ($('details').parentElement.tagName === 'MAIN') {
+    const close = element('button', { type: 'button', id: 'closeDetails', title: 'Close', innerHTML: CROSS });
+    close.setAttribute('aria-label', 'Close these details');
+    buttons.unshift(close);
+  }
+  refresh($('details'), [...buttons, element('h2', { textContent: name(a) }),
     element('dl', { className: 'facts' }, ...facts.flatMap(([k, v]) => [element('dt', { textContent: k }), element('dd', { textContent: v })])), ...notes]);
 }
 /** As lines of text, and as a table for spreadsheets and documents. */
@@ -1390,7 +1406,15 @@ function copyDetails() {
   render();
   setTimeout(render, 1600);
 }
-$('details').onclick = e => { if (e.target.closest('#copy')) copyDetails(); };
+$('details').onclick = e => {
+  if (e.target.closest('#copy')) copyDetails();
+  if (e.target.closest('#closeDetails')) { selected = null; render(); }
+};
+/** In the side panel, or over the map while that is hidden. */
+function placeDetails() {
+  const parent = document.querySelector(prefs.wide && view === 'map' ? 'main' : 'aside');
+  if ($('details').parentElement !== parent) parent.append($('details'));
+}
 
 function drawDetails() {
   const a = visible.find(x => x.id === selected);
@@ -1582,6 +1606,7 @@ function applyPrefs() {
   for (const box of document.querySelectorAll('[data-pref]')) box.checked = prefs[box.dataset.pref];
   document.querySelector('[data-pref=selectedTrack]').disabled = !prefs.tracks;
   document.body.classList.toggle('wide', prefs.wide);
+  placeDetails();
   widen.innerHTML = `<svg class="line" viewBox="0 0 24 24">${prefs.wide ? CONTRACT : EXPAND}</svg>`;
   widen.ariaLabel = widen.title = prefs.wide ? 'Show the side panel' : 'Hide the side panel';
   widen.ariaExpanded = !prefs.wide;
@@ -1617,6 +1642,7 @@ let view = 'map';
 function show(next) {
   view = next;
   document.body.dataset.view = view;
+  placeDetails();
   $('title').textContent = TITLES[view];
   for (const id of ['table', 'signal', 'tools', 'device']) $(id).hidden = id !== view;
   for (const b of $('rail').querySelectorAll('[value]')) {

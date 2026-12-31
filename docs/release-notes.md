@@ -3,7 +3,7 @@ Live aircraft (ADS-B) and ships (AIS) on a map, from a cheap RTL-SDR dongle.
 **New in 0.5**
 - **Follow a target.** Keeps the aircraft or ship you select in the middle of the map. Turn it on in **Settings**.
 - **One track at a time.** **Settings** can show the track of the selected target only.
-- **A larger map.** A button under the zoom buttons hides the side panel.
+- **A larger map.** A button under the zoom buttons hides the side panel. Click something and its details open over the map.
 - **A clearer signal meter.** With two dongles, aircraft and ships each have their own reading.
 - **Fixed:** typing `united` in **Filter by anything** listed every flight to or from the United Kingdom or United States. It now finds United Airlines.
 

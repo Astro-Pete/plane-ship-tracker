@@ -365,7 +365,7 @@ Setting your location in **Tools** puts a house on the map, adds range rings and
 | Signal meter | The strongest signal in the last second, in decibels above the noise. The plane is the aircraft band and the hull is the ship band. Click it for the signal display (section 12.3) |
 | Sun or moon | Changes between the light and dark themes |
 | Status line | How many have been heard, or what is wrong |
-| Arrows under **+** and **-** | Hide the side panel for a larger map, or bring it back |
+| Arrows under **+** and **-** | Hide the side panel for a larger map, or bring it back. While it is hidden, the details of whatever you click open over the lower left of the map |
 | Filter box | Narrows down what is shown (section 9) |
 | List | Everything heard. Click one to select it and centre the map on it |
 | Details | Everything known about the one selected (section 8) |
@@ -790,7 +790,7 @@ It is not affiliated with any of these projects, or with the makers of the dongl
 ### 16.1 Version 0.5
 
 - Tracks for the selected target only, and following the selected target (sections 7.4 and 7.5).
-- A button to hide the side panel, for a larger map (section 7.1).
+- A button to hide the side panel, for a larger map, with the details of whatever you click shown over the map (section 7.1).
 - With two dongles, the signal meter shows aircraft and ships separately (section 12.3).
 - Fixed: typing `united` in **Filter by anything** matched every flight to or from the United Kingdom or United States (section 9).
 
