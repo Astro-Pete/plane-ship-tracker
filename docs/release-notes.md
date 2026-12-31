@@ -1,5 +1,9 @@
 Live aircraft (ADS-B) and ships (AIS) on a map, from a cheap RTL-SDR dongle.
 
+**Fixed in 0.5.1**
+- With one dongle on **Both**, the signal meter no longer flips between one reading and two at each turn. Both stay in place, and the one waiting for its turn is greyed.
+- The top bar no longer shifts as the signal numbers change.
+
 **New in 0.5**
 - **Follow a target.** Keeps the aircraft or ship you select in the middle of the map. Turn it on in **Settings**.
 - **One track at a time.** **Settings** can show the track of the selected target only.
@@ -37,10 +41,10 @@ On Linux or a Raspberry Pi, run `./setup-linux.sh` again, with `--always-on` if 
 
 | Your computer | Download |
 |---|---|
-| Mac, Apple silicon or Intel | `plane-ship-tracker-macos-v0.5.0.zip` |
-| Windows 10 or 11, 64-bit | `plane-ship-tracker-windows-x64-v0.5.0.zip` |
-| Linux, 64-bit Intel or AMD | `plane-ship-tracker-linux-x86_64-v0.5.0.tar.gz` |
-| Raspberry Pi 4 or 5, 64-bit system | `plane-ship-tracker-raspberry-pi-v0.5.0.tar.gz` |
+| Mac, Apple silicon or Intel | `plane-ship-tracker-macos-v0.5.1.zip` |
+| Windows 10 or 11, 64-bit | `plane-ship-tracker-windows-x64-v0.5.1.zip` |
+| Linux, 64-bit Intel or AMD | `plane-ship-tracker-linux-x86_64-v0.5.1.tar.gz` |
+| Raspberry Pi 4 or 5, 64-bit system | `plane-ship-tracker-raspberry-pi-v0.5.1.tar.gz` |
 
 The User Guide (PDF) is inside each download and covers installing it step by step.
 

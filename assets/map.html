@@ -66,6 +66,11 @@
   #meter svg { flex: none; width: 17px; height: 17px; fill: currentColor; }
   #meter svg path { stroke: none; }
   #meter .bars { display: flex; align-items: flex-end; gap: 2px; height: 15px; }
+  #meter > span { transition: opacity .2s; }
+  #meter .idle { opacity: .4; }
+  /* Room for two digits, so that nothing beside it moves as the number changes. */
+  #meter b { white-space: pre; font-variant-numeric: tabular-nums; }
+  #meter b span { display: inline-block; width: 2ch; text-align: right; }
   #meter em { font-style: normal; color: var(--muted); }
   #meter i { width: 4px; border-radius: 1px; background: var(--muted); opacity: .35; }
   #meter i.on { background: var(--good); opacity: 1; }
@@ -1871,20 +1876,33 @@ function countMessages(data) {
 // The meter has a part for each band being received, so that with two dongles it is clear which is which.
 const METER_LEVELS = [6, 10, 15, 22, 30];
 const meters = Object.fromEntries([['aircraft', 'Aircraft', AEROPLANE], ['ships', 'Ships', HULL]].map(([kind, label, draw]) => {
-  const bars = [4, 6, 9, 12, 15].map(height => element('i', { style: `height:${height}px` })), text = element('b');
-  const root = element('span', {}, element('em', { textContent: label }), element('span', { className: 'bars' }, ...bars), text);
+  const bars = [4, 6, 9, 12, 15].map(height => element('i', { style: `height:${height}px` })), text = element('span', { textContent: '–' });
+  const root = element('span', {}, element('em', { textContent: label }), element('span', { className: 'bars' }, ...bars), element('b', {}, text, ' dB'));
   root.insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 32 32" role="img" aria-label="${label}">${draw('currentColor')}</svg>`);
   // Recent readings, for holding the peak: ships transmit in short, scattered bursts.
   return [kind, { label, root, bars, text, readings: [] }];
 }));
-function drawMeter(signal) {
-  const heard = kindsShown().filter(kind => signal?.[kind]), now = performance.now();
-  $('meter').hidden = !heard.length;
-  if (!heard.length) return;
-  const roots = heard.map(kind => meters[kind].root);
+function drawMeter({ mode, turn, signal }) {
+  const kinds = mode === 'both' ? ['aircraft', 'ships'] : [mode], now = performance.now();
+  $('meter').hidden = !kinds.some(kind => signal?.[kind]);
+  if ($('meter').hidden) return;
+  const roots = kinds.map(kind => meters[kind].root);
   if (roots.length !== $('meter').children.length || roots.some((el, i) => el !== $('meter').children[i])) $('meter').replaceChildren(...roots);
-  for (const kind of heard) {
-    const { root, bars, text } = meters[kind], { above_db: above, clipped } = signal[kind];
+  const listening = [];
+  for (const kind of kinds) {
+    const { root, bars, text } = meters[kind];
+    // With one dongle taking turns, the other keeps its place, greyed. Its last reading lingers for a moment, so go by the turn.
+    const idle = !signal?.[kind] || !!turn && turn !== kind;
+    root.classList.toggle('idle', idle);
+    if (idle) {
+      meters[kind].readings = [];
+      bars.forEach(bar => bar.classList.remove('on', 'held'));
+      root.classList.remove('strong');
+      setText(text, '–');
+      continue;
+    }
+    listening.push(kind);
+    const { above_db: above, clipped } = signal[kind];
     const readings = meters[kind].readings = [...meters[kind].readings.filter(r => now - r.at < 10000), { at: now, above }];
     const peak = Math.max(...readings.map(r => r.above)), held = METER_LEVELS.findLastIndex(level => peak >= level);
     bars.forEach((bar, i) => {
@@ -1892,9 +1910,11 @@ function drawMeter(signal) {
       bar.classList.toggle('held', prefs.hold && i === held && above < METER_LEVELS[i]);
     });
     root.classList.toggle('strong', clipped > .01);
-    setText(text, (prefs.hold ? peak : above).toFixed(0) + ' dB');
+    setText(text, String(Math.min(Math.round(prefs.hold ? peak : above), 99)));
   }
-  setProperty($('meter'), 'title', `Strongest ${heard.map(kind => kind === 'ships' ? 'ship' : kind).join(' and ')} signal in the last ${prefs.hold ? '10 seconds' : 'second'}, above the noise. Click for the signal display.`);
+  const names = listening.map(kind => kind === 'ships' ? 'ship' : kind).join(' and ');
+  setProperty($('meter'), 'title', (names ? `Strongest ${names} signal in the last ${prefs.hold ? '10 seconds' : 'second'}, above the noise.` : 'Nothing is being received at the moment.')
+    + (turn ? ' The greyed one is waiting for its turn.' : '') + ' Click for the signal display.');
 }
 
 // ---- Device page ----
@@ -2450,7 +2470,7 @@ async function update() {
     if (!FIELDS || !playback && data.mode !== mode) setMode(data.mode);
     $('mode').hidden = !data.switchable || !!playback;
     turn = data.turn;
-    drawMeter(data.signal);
+    drawMeter(data);
     drawDevice(data);
     drawVersion(data);
     drawFeed(data.feed);
