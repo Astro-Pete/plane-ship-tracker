@@ -1,5 +1,12 @@
 Live aircraft (ADS-B) and ships (AIS) on a map, from a cheap RTL-SDR dongle.
 
+**New in 0.5**
+- **Follow a target.** Keeps the aircraft or ship you select in the middle of the map. Turn it on in **Settings**.
+- **One track at a time.** **Settings** can show the track of the selected target only.
+- **A larger map.** A button under the zoom buttons hides the side panel.
+- **A clearer signal meter.** With two dongles, aircraft and ships each have their own reading.
+- **Fixed:** typing `united` in **Filter by anything** listed every flight to or from the United Kingdom or United States. It now finds United Airlines.
+
 **New in 0.4**
 - **Emergency alerts.** An aircraft squawking 7700 (emergency), 7600 (radio failure) or 7500 (unlawful interference) gets a pulsing red ring on the map and a banner, and an alarm sound if you turn it on in **Settings**, where you can also test it.
 - **Emergency log.** They are all kept in **Tools**, across restarts, and download as a CSV file.
@@ -30,10 +37,10 @@ On Linux or a Raspberry Pi, run `./setup-linux.sh` again, with `--always-on` if 
 
 | Your computer | Download |
 |---|---|
-| Mac, Apple silicon or Intel | `plane-ship-tracker-macos-v0.4.0.zip` |
-| Windows 10 or 11, 64-bit | `plane-ship-tracker-windows-x64-v0.4.0.zip` |
-| Linux, 64-bit Intel or AMD | `plane-ship-tracker-linux-x86_64-v0.4.0.tar.gz` |
-| Raspberry Pi 4 or 5, 64-bit system | `plane-ship-tracker-raspberry-pi-v0.4.0.tar.gz` |
+| Mac, Apple silicon or Intel | `plane-ship-tracker-macos-v0.5.0.zip` |
+| Windows 10 or 11, 64-bit | `plane-ship-tracker-windows-x64-v0.5.0.zip` |
+| Linux, 64-bit Intel or AMD | `plane-ship-tracker-linux-x86_64-v0.5.0.tar.gz` |
+| Raspberry Pi 4 or 5, 64-bit system | `plane-ship-tracker-raspberry-pi-v0.5.0.tar.gz` |
 
 The User Guide (PDF) is inside each download and covers installing it step by step.
 
