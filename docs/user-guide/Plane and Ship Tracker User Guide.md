@@ -361,9 +361,10 @@ Setting your location in **Tools** puts a house on the map, adds range rings and
 |---|---|
 | Toolbar | Opens **Map**, **Table** (section 10), **Signal** (section 12.2), **Tools** (section 12.5), **Device** and **Settings** (section 7.5). It is down the left, or along the bottom on a phone |
 | **Aircraft**, **Ships**, **Both** | Choose what to receive or show. With one dongle, **Both** takes turns (section 11) |
-| Signal meter | The strongest signal in the last second, in decibels above the noise. Click it for the signal display (section 12.3) |
+| Signal meter | The strongest signal in the last second, in decibels above the noise. The plane is the aircraft band and the hull is the ship band. Click it for the signal display (section 12.3) |
 | Sun or moon | Changes between the light and dark themes |
 | Status line | How many have been heard, or what is wrong |
+| Arrows under **+** and **-** | Hide the side panel for a larger map, or bring it back |
 | Filter box | Narrows down what is shown (section 9) |
 | List | Everything heard. Click one to select it and centre the map on it |
 | Details | Everything known about the one selected (section 8) |
@@ -400,11 +401,13 @@ A ship is removed 15 minutes after it was last heard.
 
 A line shows where each one has been since the app first heard its position. Tracks survive reloading the page, but not closing the app.
 
+To see one track at a time, turn on **Tracks for the selected target only** in **Settings**. No tracks are drawn until you select something.
+
 The range rings are at 50, 100 and 150 nautical miles for aircraft, and 10, 20 and 30 for ships.
 
 ### 7.5 Settings
 
-**Settings** slides out over whatever is showing. **Auto** follows your computer's light or dark theme. The switches show or hide tracks, names, your location, range rings and the colour key. **Hold peaks for 10 seconds** steadies the signal meter (section 12.3). **Sound an alarm** is for emergencies (section 7.6). These choices are kept in the browser, so each device has its own.
+**Settings** slides out over whatever is showing. **Auto** follows your computer's light or dark theme. The switches show or hide tracks, names, your location, range rings and the colour key. **Follow the selected target** keeps whatever you select in the middle of the map until you deselect it or select another. You can still zoom, but if you drag the map it moves back. **Hold peaks for 10 seconds** steadies the signal meter (section 12.3). **Sound an alarm** is for emergencies (section 7.6). These choices are kept in the browser, so each device has its own.
 
 ![The Settings panel in the light theme.](assets/settings.png)
 
@@ -515,6 +518,7 @@ Click **More filters** for separate boxes, which can be combined:
 | Both | Name or callsign, aircraft or ship, type, origin, destination, distance from and to |
 
 - **Airports** can be a city, a code or a country: `Malaga`, `AGP` or `Spain`.
+- **Countries of several words** need at least the first two in **Filter by anything**: `united kingdom`. `united` alone finds United Airlines, not every flight to the United Kingdom.
 - Filters apply to the **map, the list and the table**.
 - The number that match is shown underneath. It also says if any are still being looked up.
 - **Clear** removes every filter.
@@ -583,7 +587,7 @@ Dongles are told apart by serial number. Two with the same number still work, bu
 
 ### 12.3 Reading the Signal Meter
 
-The meter at the top shows the strongest signal in the last second, in decibels above the noise.
+The meter at the top shows the strongest signal in the last second, in decibels above the noise. **With two dongles on Both** it has two parts, one for aircraft and one for ships, each marked with its symbol.
 
 **With ships it rises and falls. This is normal.** Each transmission lasts about 1/40 of a second, and there can be seconds of silence in between:
 
@@ -781,6 +785,13 @@ Plane and Ship Tracker decodes both signals with its own code, written in Rust. 
 It is not affiliated with any of these projects, or with the makers of the dongles.
 
 ## 16. Change History
+
+### Being tested, not yet released
+
+- Tracks for the selected target only, and following the selected target (sections 7.4 and 7.5).
+- A button to hide the side panel, for a larger map (section 7.1).
+- With two dongles, the signal meter shows aircraft and ships separately (section 12.3).
+- Fixed: typing `united` in **Filter by anything** matched every flight to or from the United Kingdom or United States (section 9).
 
 ### 16.1 Version 0.4
 

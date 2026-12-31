@@ -37,6 +37,9 @@
     grid-template-areas: 'top top top' 'rail side main'; font: 14px/1.45 system-ui, sans-serif; color: var(--text); background: var(--page); }
   body:is([data-view=signal], [data-view=tools], [data-view=device]) { grid-template-columns: 86px 0 minmax(0, 1fr); }
   body:is([data-view=signal], [data-view=tools], [data-view=device]) aside { display: none; }
+  /* The side panel can be hidden for a larger map. The table still needs its filters. */
+  body.wide[data-view=map] { grid-template-columns: 86px 0 minmax(0, 1fr); }
+  body.wide[data-view=map] aside { display: none; }
   button, input, select { font: inherit; color: inherit; }
   button { cursor: pointer; }
   button:disabled { cursor: default; opacity: .5; }
@@ -58,10 +61,15 @@
   #live::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
   #live { color: var(--good); }
   #live.lost { color: var(--bad); }
-  #meter span { display: flex; align-items: flex-end; gap: 2px; height: 15px; }
+  #meter { gap: 16px; }
+  #meter > span { display: flex; align-items: center; gap: 7px; }
+  #meter svg { flex: none; width: 17px; height: 17px; fill: currentColor; }
+  #meter svg path { stroke: none; }
+  #meter .bars { display: flex; align-items: flex-end; gap: 2px; height: 15px; }
+  #meter em { font-style: normal; color: var(--muted); }
   #meter i { width: 4px; border-radius: 1px; background: var(--muted); opacity: .35; }
   #meter i.on { background: var(--good); opacity: 1; }
-  #meter.strong i.on { background: var(--caution); }
+  #meter .strong i.on { background: var(--caution); }
   #meter i.held { background: var(--caution); opacity: 1; }
 
   /* Buttons */
@@ -166,6 +174,7 @@
   .uncluttered .name.ship:not(.chosen), .no-names .name:not(.chosen), .no-legend .legend { display: none; }
   .leaflet-container .leaflet-bar { border: 1px solid var(--line); border-radius: 11px; overflow: hidden; box-shadow: var(--shadow); }
   .leaflet-container .leaflet-bar a, .leaflet-container .leaflet-bar a:hover { width: 34px; height: 34px; line-height: 34px; background: var(--panel); color: var(--text); border-color: var(--line); }
+  .leaflet-container .leaflet-bar .widen { display: grid; place-items: center; }
   .leaflet-container .leaflet-control-attribution { background: color-mix(in srgb, var(--panel) 80%, transparent); color: var(--muted); }
   .leaflet-container .leaflet-control-attribution a { color: var(--accent); }
   .leaflet-control-scale-line { background: color-mix(in srgb, var(--panel) 70%, transparent); color: var(--text); border-color: var(--muted); text-shadow: none; }
@@ -284,19 +293,22 @@
   .switch { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; cursor: pointer; }
   .switch input { appearance: none; flex: none; width: 42px; height: 24px; margin: 0; border-radius: 12px; background: var(--raised); cursor: pointer; transition: background .15s; }
   .switch input::before { content: ''; display: block; width: 18px; height: 18px; margin: 3px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px #0005; transition: translate .15s; }
+  .switch:has(input:disabled) { opacity: .5; cursor: default; }
   .switch input:checked { background: var(--accent); }
   .switch input:checked::before { translate: 18px; }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } .plane.alarm::after { animation: none; } }
 
+  @media (max-width: 1100px) { #meter em { display: none; } }
   @media (max-width: 900px) { #brand { display: none; } #signalPanels.two { grid-template-columns: 1fr; height: auto; } #signalPanels.two .band { height: 440px; } }
   @media (max-width: 700px) {
-    body, body:is([data-view=signal], [data-view=tools], [data-view=device]) { grid: 62px minmax(0, 1fr) auto 62px / 100%; grid-template-areas: 'top' 'main' 'side' 'rail'; }
+    body, body.wide[data-view=map], body:is([data-view=signal], [data-view=tools], [data-view=device]) { grid: 62px minmax(0, 1fr) auto 62px / 100%; grid-template-areas: 'top' 'main' 'side' 'rail'; }
     #top { gap: 7px; padding: 0 8px; }
     #top img { width: 52px; height: 52px; }
     #title, #live, #meter b { display: none; }
     #mode { margin-right: auto; }
     .segments button { padding: 0 10px; }
-    #meter { padding: 0 10px; }
+    #meter { flex-direction: column; justify-content: center; gap: 2px; padding: 0 10px; }
+    #meter svg { width: 14px; height: 14px; }
     #rail { flex-direction: row; gap: 0; padding: 5px 2px; border: 0; border-top: 1px solid var(--line); }
     #rail button { flex: 1; min-width: 0; gap: 1px; font-size: 11px; }
     #rail button svg { padding: 3px 12px; }
@@ -322,7 +334,7 @@
 <header id="top">
   <img src="/icon.png" alt=""><div id="brand">Plane<span>&amp;Ship</span> Tracker</div><h1 id="title">Map</h1>
   <div id="mode" class="segments" role="group" aria-label="What to receive" hidden><button type="button" value="aircraft">Aircraft</button><button type="button" value="ships">Ships</button><button type="button" value="both">Both</button></div>
-  <button type="button" id="meter" class="pill" title="Strongest signal in the last second. Click for the signal display." hidden><span><i style="height:4px"></i><i style="height:6px"></i><i style="height:9px"></i><i style="height:12px"></i><i style="height:15px"></i></span><b></b></button>
+  <button type="button" id="meter" class="pill" hidden></button>
   <button type="button" id="theme" class="round"></button>
   <div id="live" class="pill lost">Connecting</div>
 </header>
@@ -436,6 +448,8 @@
     <label class="switch">Dark map with the dark theme<input type="checkbox" role="switch" data-pref="darkMap"></label>
     <h3 class="caps">On the map</h3>
     <label class="switch">Tracks<input type="checkbox" role="switch" data-pref="tracks"></label>
+    <label class="switch">Tracks for the selected target only<input type="checkbox" role="switch" data-pref="selectedTrack"></label>
+    <label class="switch">Follow the selected target<input type="checkbox" role="switch" data-pref="follow"></label>
     <label class="switch">Names and callsigns<input type="checkbox" role="switch" data-pref="names"></label>
     <label class="switch">My location<input type="checkbox" role="switch" data-pref="home"></label>
     <label class="switch">Range rings<input type="checkbox" role="switch" data-pref="rings"></label>
@@ -471,6 +485,19 @@ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
 }).addTo(map);
 L.control.scale({ position: 'bottomleft' }).addTo(map);
+// Under the zoom buttons: hides the side panel, or brings it back.
+const widen = L.DomUtil.create('a', 'widen');
+Object.assign(widen, { href: '#', role: 'button' });
+const widenControl = L.control({ position: 'topleft' });
+widenControl.onAdd = () => {
+  const bar = L.DomUtil.create('div', 'leaflet-bar');
+  bar.append(widen);
+  L.DomEvent.disableClickPropagation(bar);
+  return bar;
+};
+widenControl.addTo(map);
+widen.onclick = e => { e.preventDefault(); setPref('wide', !prefs.wide); };
+widen.onkeydown = e => { if (e.key === ' ') { e.preventDefault(); widen.click(); } };
 
 const tracks = L.layerGroup();
 const receiver = L.layerGroup(), rings = L.layerGroup();
@@ -698,10 +725,14 @@ function drawPlane(a, show) {
   // Filtered-out aircraft stay up to date, so their tracks are complete when shown again.
   if (p.shown !== show) {
     p.shown = show;
-    if (show) { p.marker.addTo(map); tracks.addLayer(p.line); tracks.addLayer(p.guess); }
-    else removePlane(p);
+    if (show) p.marker.addTo(map); else removePlane(p);
   }
   const isSelected = selected === a.id;
+  const tracked = show && (isSelected || !prefs.selectedTrack);
+  if (p.tracked !== tracked) {
+    p.tracked = tracked;
+    for (const line of [p.line, p.guess]) if (tracked) tracks.addLayer(line); else tracks.removeLayer(line);
+  }
   const style = colour(a) + isSelected;
   if (p.style !== style) {
     p.style = style;
@@ -1025,15 +1056,16 @@ const airport = s => {
 
 // ---- Every piece of data: how to show it, sort by it and search it ----
 const origin = a => routeOf(a).stops?.[0], destination = a => routeOf(a).stops?.at(-1);
-const airportWords = s => s && [airport(s), s.name, s.icao_code, s.country_name].join(' ');
+const airportNames = s => s && [airport(s), s.name, s.icao_code].join(' ');
+const airportWords = s => s && airportNames(s) + ' ' + (s.country_name || '');
 const field = (label, value, options = {}) => ({ label, value, text: v => v, words: value, ...options });
 const numeric = (label, value, text) => field(label, value, { text, number: true });
 const AIRCRAFT_FIELDS = {
   callsign: field('Callsign', a => a.callsign),
   flight: field('Flight', a => routeOf(a).flight, { source: routeOf }),
   airline: field('Airline', a => routeOf(a).airline, { source: routeOf }),
-  origin: field('Origin', a => origin(a) && airport(origin(a)), { source: routeOf, words: a => airportWords(origin(a)) }),
-  destination: field('Destination', a => destination(a) && airport(destination(a)), { source: routeOf, words: a => airportWords(destination(a)) }),
+  origin: field('Origin', a => origin(a) && airport(origin(a)), { source: routeOf, words: a => airportWords(origin(a)), names: a => airportNames(origin(a)) }),
+  destination: field('Destination', a => destination(a) && airport(destination(a)), { source: routeOf, words: a => airportWords(destination(a)), names: a => airportNames(destination(a)) }),
   model: field('Aircraft type', a => airframeOf(a).model, { source: airframeOf, words: a => [airframeOf(a).model, airframeOf(a).typeCode].join(' ') }),
   kind: field('Kind', a => KINDS[kindOf(a)]?.label),
   registration: field('Registration', a => airframeOf(a).registration, { source: airframeOf }),
@@ -1151,16 +1183,41 @@ form.onreset = () => setTimeout(render); // The fields are only cleared after th
 const wanted = name => form.elements[name].value.trim().toLowerCase();
 const contains = (key, a, text, fields = FIELDS) => String(fields[key].words(a) ?? '').toLowerCase().includes(text);
 
+/**
+ * Which of the words typed name a country at either end of the route. Countries are not shown, so one of
+ * several words needs at least two of them, in order: "united" is the airline, not every flight to the
+ * United Kingdom, and "emirates" is not every flight to the United Arab Emirates.
+ */
+function countryWords(a, words) {
+  const found = new Set();
+  if (isShip(a)) return found;
+  for (const stop of [origin(a), destination(a)]) {
+    const country = stop?.country_name?.toLowerCase().split(/\s+/) || [];
+    words.forEach((_, start) => {
+      let n = 0;
+      while (n < country.length && words[start + n] === country[n]) n++;
+      if (n < country.length && words[start + n] && country[n].startsWith(words[start + n])) n++; // Still being typed.
+      if (n && n >= Math.min(country.length, 2)) for (let i = 0; i < n; i++) found.add(start + i);
+    });
+  }
+  return found;
+}
+
 function applyFilters() {
   const any = wanted('any'), min = wanted('rangeMin'), max = wanted('rangeMax');
   const { keys, choices, range } = FILTERS[mode];
   const active = keys.map(key => [key, wanted(key)]).filter(([, text]) => text);
   // Everything about each item can be searched, even if the current table has no column for it.
-  const mentions = (a, word) => Object.entries(fieldsOf(a)).some(([key, f]) => !f.number && contains(key, a, word, fieldsOf(a)));
+  const words = any.split(/\s+/);
+  const mentions = a => {
+    const country = countryWords(a, words);
+    return words.every((word, i) => country.has(i) || Object.values(fieldsOf(a)).some(f =>
+      !f.number && String((f.names || f.words)(a) ?? '').toLowerCase().includes(word)));
+  };
   const measure = FIELDS[range.key].value;
   visible = latest.filter(a =>
     active.every(([key, text]) => choices[key] ? (FIELDS[key].value(a) || '').toLowerCase() === text : contains(key, a, text)) &&
-    any.split(/\s+/).every(word => mentions(a, word)) &&
+    mentions(a) &&
     (!min || known(measure(a)) && measure(a) >= +min) && (!max || known(measure(a)) && measure(a) <= +max));
 
   const filtering = any || min || max || active.length;
@@ -1384,6 +1441,20 @@ function drawDetails() {
   showDetails(a, facts, notes);
 }
 
+// Keeps the selected one in the middle of the map, if wanted. Not while the map is being moved
+// by hand, nor while choosing a location on it.
+let moving = false;
+map.on('dragstart zoomstart', () => { moving = true; });
+map.on('dragend zoomend', () => { moving = false; });
+function follow() {
+  const p = planes.get(selected), on = prefs.follow && !!p?.shown && !placing;
+  // Zoom about the middle too, rather than about the mouse.
+  for (const zoom of ['scrollWheelZoom', 'doubleClickZoom', 'touchZoom']) map.options[zoom] = on ? 'center' : true;
+  if (!on || moving) return;
+  const at = p.marker.getLatLng();
+  if (map.latLngToContainerPoint(at).distanceTo(map.getSize().divideBy(2)) > 1) map.panTo(at);
+}
+
 function render() {
   overdue = Date.now() - pressed < HOLD_MS;
   if (overdue) return;
@@ -1394,6 +1465,7 @@ function render() {
       removePlane(p); planes.delete(id);
     }
   }
+  follow();
   drawList();
   drawTable();
   drawDetails();
@@ -1490,13 +1562,15 @@ const ROUTE_TEXT = {
   adsbdb: 'adsbdb only. It lists more flights, but more of its routes are out of date.',
   custom: 'Only the source that you set up below.',
 };
-const prefs = { theme: 'auto', darkMap: true, tracks: true, names: true, home: true, rings: true, legend: true, hold: false, alarm: false, updates: false, range: 30, routes: 'auto' };
+const prefs = { theme: 'auto', darkMap: true, tracks: true, selectedTrack: false, follow: false, wide: false, names: true, home: true, rings: true, legend: true, hold: false, alarm: false, updates: false, range: 30, routes: 'auto' };
 try { Object.assign(prefs, JSON.parse(localStorage.getItem('preferences'))); } catch { /* Storage is unavailable or damaged. */ }
 if (!ROUTE_TEXT[prefs.routes]) prefs.routes = 'auto';
 const systemDark = matchMedia('(prefers-color-scheme: dark)');
 const isDark = () => prefs.theme === 'dark' || prefs.theme === 'auto' && systemDark.matches;
 const SUN = '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>';
 const MOON = '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>';
+const EXPAND = '<path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/>';
+const CONTRACT = '<path d="M20 10h-6V4M14 10l7-7M4 14h6v6M10 14l-7 7"/>';
 function applyPrefs() {
   const dark = isDark(), box = $('map').classList;
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
@@ -1506,6 +1580,11 @@ function applyPrefs() {
   for (const b of $('routeSource').children) b.ariaPressed = b.value === (ROUTE_SOURCES[prefs.routes] ? prefs.routes : 'auto');
   $('routeSourceText').textContent = ROUTE_TEXT[ROUTE_SOURCES[prefs.routes] ? prefs.routes : 'auto'];
   for (const box of document.querySelectorAll('[data-pref]')) box.checked = prefs[box.dataset.pref];
+  document.querySelector('[data-pref=selectedTrack]').disabled = !prefs.tracks;
+  document.body.classList.toggle('wide', prefs.wide);
+  widen.innerHTML = `<svg class="line" viewBox="0 0 24 24">${prefs.wide ? CONTRACT : EXPAND}</svg>`;
+  widen.ariaLabel = widen.title = prefs.wide ? 'Show the side panel' : 'Hide the side panel';
+  widen.ariaExpanded = !prefs.wide;
   box.toggle('dark-map', dark && prefs.darkMap);
   box.toggle('no-names', !prefs.names);
   box.toggle('no-legend', !prefs.legend);
@@ -1527,6 +1606,7 @@ $('themes').onclick = e => e.target.value && setPref('theme', e.target.value);
 $('settings').onchange = e => {
   if (!e.target.dataset.pref) return;
   setPref(e.target.dataset.pref, e.target.checked);
+  if (FIELDS) render();
   if (e.target.dataset.pref === 'alarm' && e.target.checked) testAlarm(); // Lets you hear it, and lets the browser play it later.
 };
 $('range').oninput = e => setPref('range', +e.target.value);
@@ -1762,29 +1842,33 @@ function countMessages(data) {
   if (seconds > 0) for (const kind in fresh) rates[kind] = (rates[kind] ?? 0) * .6 + fresh[kind] / seconds * .4;
   return fresh;
 }
-// Recent meter readings, for holding the peak: ships transmit in short, scattered bursts.
-let readings = [], readingsOf = '';
-function peakOf(above) {
-  const now = performance.now(), of = kindsShown().join();
-  if (of !== readingsOf) { readings = []; readingsOf = of; }
-  readings = readings.filter(r => now - r.at < 10000);
-  readings.push({ at: now, above });
-  return Math.max(...readings.map(r => r.above));
-}
+// The meter has a part for each band being received, so that with two dongles it is clear which is which.
+const METER_LEVELS = [6, 10, 15, 22, 30];
+const meters = Object.fromEntries([['aircraft', 'Aircraft', AEROPLANE], ['ships', 'Ships', HULL]].map(([kind, label, draw]) => {
+  const bars = [4, 6, 9, 12, 15].map(height => element('i', { style: `height:${height}px` })), text = element('b');
+  const root = element('span', {}, element('em', { textContent: label }), element('span', { className: 'bars' }, ...bars), text);
+  root.insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 32 32" role="img" aria-label="${label}">${draw('currentColor')}</svg>`);
+  // Recent readings, for holding the peak: ships transmit in short, scattered bursts.
+  return [kind, { label, root, bars, text, readings: [] }];
+}));
 function drawMeter(signal) {
-  const heard = kindsShown().map(kind => signal?.[kind]).filter(Boolean);
+  const heard = kindsShown().filter(kind => signal?.[kind]), now = performance.now();
   $('meter').hidden = !heard.length;
   if (!heard.length) return;
-  const above = Math.max(...heard.map(s => s.above_db));
-  const peak = peakOf(above), shown = prefs.hold ? peak : above;
-  const levels = [6, 10, 15, 22, 30], held = levels.findLastIndex(level => peak >= level);
-  $('meter').querySelectorAll('i').forEach((bar, i) => {
-    bar.classList.toggle('on', above >= levels[i]);
-    bar.classList.toggle('held', prefs.hold && i === held && above < levels[i]);
-  });
-  $('meter').title = `Strongest signal in the last ${prefs.hold ? '10 seconds' : 'second'}. Click for the signal display.`;
-  $('meter').classList.toggle('strong', heard.some(s => s.clipped > .01));
-  setText($('meter').querySelector('b'), shown.toFixed(0) + ' dB');
+  const roots = heard.map(kind => meters[kind].root);
+  if (roots.length !== $('meter').children.length || roots.some((el, i) => el !== $('meter').children[i])) $('meter').replaceChildren(...roots);
+  for (const kind of heard) {
+    const { root, bars, text } = meters[kind], { above_db: above, clipped } = signal[kind];
+    const readings = meters[kind].readings = [...meters[kind].readings.filter(r => now - r.at < 10000), { at: now, above }];
+    const peak = Math.max(...readings.map(r => r.above)), held = METER_LEVELS.findLastIndex(level => peak >= level);
+    bars.forEach((bar, i) => {
+      bar.classList.toggle('on', above >= METER_LEVELS[i]);
+      bar.classList.toggle('held', prefs.hold && i === held && above < METER_LEVELS[i]);
+    });
+    root.classList.toggle('strong', clipped > .01);
+    setText(text, (prefs.hold ? peak : above).toFixed(0) + ' dB');
+  }
+  setProperty($('meter'), 'title', `Strongest ${heard.map(kind => kind === 'ships' ? 'ship' : kind).join(' and ')} signal in the last ${prefs.hold ? '10 seconds' : 'second'}, above the noise. Click for the signal display.`);
 }
 
 // ---- Device page ----
