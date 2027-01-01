@@ -169,16 +169,19 @@ pub fn run(hub: &Arc<Hub>, dongles: Arc<dyn Dongles>, timing: Timing, keep_going
             aircraft: wanted.aircraft.as_ref().and_then(label),
             ships: wanted.ships.as_ref().and_then(label),
         };
-        if present.is_empty() {
-            // Keep time, so what was heard ages and expires as usual.
-            let (now, problem) = (clock.elapsed().as_secs_f64(), Some("no dongle connected".to_string()));
+        // Keep time for whatever is not being received, so what was heard ages and expires as usual.
+        // Otherwise an emergency would go on for as long as the other kind is viewed.
+        let now = clock.elapsed().as_secs_f64();
+        let problem = present.is_empty().then(|| "no dongle connected".to_string());
+        if wanted.aircraft.is_none() {
             let mut planes = hub.aircraft.lock().unwrap();
             planes.expire(now);
-            planes.problem = problem.clone();
-            drop(planes);
+            planes.problem = problem.clone().or(planes.problem.take());
+        }
+        if wanted.ships.is_none() {
             let mut boats = hub.ships.lock().unwrap();
             boats.expire(now);
-            boats.problem = problem;
+            boats.problem = problem.or(boats.problem.take());
         }
         hub.history.lock().unwrap().check(&hub.aircraft, &hub.ships);
         thread::sleep(TICK);
@@ -254,6 +257,7 @@ fn listen(hub: &Hub, dongles: &dyn Dongles, mut session: Session, fixed: Option<
                 u.frames.retain(|f| tracker.accept(f));
                 tracker.expire(u.now);
                 tracker.problem = u.problem.clone();
+                hub.emergencies.lock().unwrap().check_ships(&tracker);
                 drop(tracker);
                 hub.feeds.ships(&u.frames);
                 if both {
@@ -469,6 +473,8 @@ mod tests {
         assert_eq!(*hub.turn.lock().unwrap(), None);
         let last = dongles.in_use.lock().unwrap().last().cloned();
         assert_eq!(last, Some(("A".into(), ships::FREQUENCY_HZ)));
+        let (planes, boats) = (hub.aircraft.lock().unwrap().now(), hub.ships.lock().unwrap().now);
+        assert!((planes - boats).abs() < 1.5, "aircraft keep time while only ships are received: {planes} {boats}");
 
         going.store(false, Ordering::Relaxed);
         worker.join().unwrap();

@@ -33,6 +33,8 @@ pub enum Message {
     Particulars(Particulars),
     /// Extended class B report and navigation marks carry both.
     Both(Motion, Particulars),
+    /// Text broadcast about safety.
+    Safety(String),
     /// Valid, but carries nothing we display.
     Other,
 }
@@ -139,7 +141,7 @@ pub fn parse(frame: &[u8]) -> Option<(u32, Message)> {
             speed_kt: b.speed(50),
             course: b.course(116),
             heading: b.heading(128),
-            status: status(b.unsigned(38, 4)),
+            status: status(b.unsigned(38, 4), mmsi),
         }),
         4 => Message::Position(Motion { position: b.position(79, 28, 27, 10_000.0), ..Default::default() }),
         5 => {
@@ -165,6 +167,7 @@ pub fn parse(frame: &[u8]) -> Option<(u32, Message)> {
             course: b.course(116),
             ..Default::default()
         }),
+        14 => b.text(40, (b.len() - 40) / 6).map_or(Message::Other, Message::Safety),
         18 | 19 => {
             let motion = Motion {
                 position: b.position(57, 28, 27, 10_000.0),
@@ -205,27 +208,34 @@ pub fn parse(frame: &[u8]) -> Option<(u32, Message)> {
             speed_kt: Some(b.unsigned(79, 6)).filter(|&v| v < 63).map(f64::from),
             course: Some(b.unsigned(85, 9)).filter(|&v| v < 360).map(f64::from),
             heading: None,
-            status: status(b.unsigned(40, 4)),
+            status: status(b.unsigned(40, 4), mmsi),
         }),
         _ => Message::Other,
     };
     Some((mmsi, message))
 }
 
-fn status(code: u32) -> Option<&'static str> {
+pub const NOT_UNDER_COMMAND: &str = "Not under command";
+pub const AGROUND: &str = "Aground";
+pub const BEACON_ACTIVE: &str = "Distress beacon";
+pub const BEACON_TEST: &str = "Beacon test";
+
+fn status(code: u32, mmsi: u32) -> Option<&'static str> {
     Some(match code {
         0 => "Under way",
         1 => "At anchor",
-        2 => "Not under command",
+        2 => NOT_UNDER_COMMAND,
         3 => "Restricted manoeuvrability",
         4 => "Constrained by draught",
         5 => "Moored",
-        6 => "Aground",
+        6 => AGROUND,
         7 => "Fishing",
         8 => "Under sail",
         11 => "Towing astern",
         12 => "Pushing ahead",
-        14 => "Distress beacon",
+        14 => BEACON_ACTIVE,
+        // From anything else, this means that the status was never set.
+        15 if beacon(mmsi).is_some() => BEACON_TEST,
         _ => return None,
     })
 }
@@ -252,6 +262,16 @@ pub fn ship_type_name(code: u8) -> &'static str {
         70..=79 => "Cargo",
         80..=89 => "Tanker",
         _ => "Other",
+    }
+}
+
+/// Which kind of distress beacon an MMSI belongs to, as a code used in alerts.
+pub fn beacon(mmsi: u32) -> Option<&'static str> {
+    match mmsi / 1_000_000 {
+        970 => Some("sart"),
+        972 => Some("mob"),
+        974 => Some("epirb"),
+        _ => None,
     }
 }
 

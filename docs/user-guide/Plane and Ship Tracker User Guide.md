@@ -2,8 +2,9 @@
 File: Plane and Ship Tracker User Guide.md
 Description: User guide for Plane and Ship Tracker (source of the PDF; tools/generate_user_guide_pdf.py builds it)
 Created: 2026-12-23 22:05 (UTC)
-Last modified: 2026-12-31 15:40 (UTC)
+Last modified: 2027-01-01 11:45 (UTC)
 Change log:
+  2027-01-01 11:45 - Version 0.6: distress beacons, ships in difficulty and safety messages (7.3, 7.6)
   2026-12-31 15:40 - Version 0.5.1: steadier signal meter (12.3)
   2026-12-31 12:16 - Version 0.5: following a target and single tracks (7.4, 7.5), hiding the side panel (7.1), countries in filters (9), signal meter (12.3)
   2026-12-30 10:28 - Version 0.4: emergencies (7.6), history (7.7), turn lengths (11.1), MLAT (5.8)
@@ -19,7 +20,7 @@ Change log:
 
 # Plane and Ship Tracker — User Guide
 
-Version: 0.5.1
+Version: 0.6.0
 
 ---
 
@@ -82,7 +83,7 @@ You also need an internet connection for the background map, and for aircraft ro
 ### 3.1 The Download
 
 1. Open the [latest release](https://github.com/Astro-Pete/plane-ship-tracker/releases/latest) on GitHub. No account is needed.
-2. Under **Assets**, download **plane-ship-tracker-windows-x64-v0.5.1.zip**.
+2. Under **Assets**, download **plane-ship-tracker-windows-x64-v0.6.0.zip**.
 3. Right-click it, choose **Extract All**, and put the folder somewhere simple such as `C:\PlaneShipTracker`.
 
 ### 3.2 The WinUSB Driver (Once)
@@ -110,7 +111,7 @@ No dongle driver is needed.
 ### 4.1 The Download
 
 1. Open the [latest release](https://github.com/Astro-Pete/plane-ship-tracker/releases/latest) on GitHub.
-2. Under **Assets**, download **plane-ship-tracker-macos-v0.5.1.zip** and double-click it to unzip it.
+2. Under **Assets**, download **plane-ship-tracker-macos-v0.6.0.zip** and double-click it to unzip it.
 3. Drag **Plane and Ship Tracker** to **Applications**.
 
 ### 4.2 Opening It the First Time
@@ -137,10 +138,10 @@ This makes **Plane and Ship Tracker.app** in the `dist` folder. A copy you built
 
 ### 5.1 The Download
 
-Download **plane-ship-tracker-linux-x86_64-v0.5.1.tar.gz** from the [latest release](https://github.com/Astro-Pete/plane-ship-tracker/releases/latest), put it where you want to keep it, and unpack it there:
+Download **plane-ship-tracker-linux-x86_64-v0.6.0.tar.gz** from the [latest release](https://github.com/Astro-Pete/plane-ship-tracker/releases/latest), put it where you want to keep it, and unpack it there:
 
 ```
-tar xzf plane-ship-tracker-linux-x86_64-v0.5.1.tar.gz
+tar xzf plane-ship-tracker-linux-x86_64-v0.6.0.tar.gz
 cd plane-ship-tracker-linux-x86_64
 ```
 
@@ -164,11 +165,11 @@ Linux has its own TV driver, which takes the dongle as soon as it is plugged in.
 
 Use a Raspberry Pi 4 or 5 with the **64-bit** Raspberry Pi OS (Bookworm or newer) and its desktop. To check, run `uname -m` and `ldd --version` in a terminal: they should show `aarch64`, and 2.35 or higher.
 
-1. Download **plane-ship-tracker-raspberry-pi-v0.5.1.tar.gz** from the [latest release](https://github.com/Astro-Pete/plane-ship-tracker/releases/latest), and put it where you want to keep it.
+1. Download **plane-ship-tracker-raspberry-pi-v0.6.0.tar.gz** from the [latest release](https://github.com/Astro-Pete/plane-ship-tracker/releases/latest), and put it where you want to keep it.
 2. Unpack it there and run the setup:
 
 ```
-tar xzf plane-ship-tracker-raspberry-pi-v0.5.1.tar.gz
+tar xzf plane-ship-tracker-raspberry-pi-v0.6.0.tar.gz
 cd plane-ship-tracker-raspberry-pi
 ./setup-linux.sh
 ```
@@ -212,10 +213,10 @@ On a Mac or Windows PC, the `share` command (section 13) does the same for as lo
 
 This sets up a Pi by the antenna that runs all the time, shows the map on your other devices and feeds FlightAware. It uses your present Raspberry Pi OS, so there is no need to wipe the Pi. If you do not want to feed FlightAware, stop after step 4.
 
-**1. Unpack the tracker.** Download **plane-ship-tracker-raspberry-pi-v0.5.1.tar.gz** as in section 5.4. In the folder where you want to keep it:
+**1. Unpack the tracker.** Download **plane-ship-tracker-raspberry-pi-v0.6.0.tar.gz** as in section 5.4. In the folder where you want to keep it:
 
 ```
-tar xzf plane-ship-tracker-raspberry-pi-v0.5.1.tar.gz
+tar xzf plane-ship-tracker-raspberry-pi-v0.6.0.tar.gz
 cd plane-ship-tracker-raspberry-pi
 ```
 
@@ -398,6 +399,8 @@ Ships are coloured by type: cargo green, tankers red, passenger ships blue, fish
 - **Names show when you zoom in close**, because ships crowd together in harbour. You can also point at a ship.
 - **Diamonds** are navigation marks, such as buoys, and **triangles** are coast stations.
 - **A round dot** means the ship is not moving and has not said which way it points.
+- **A red diamond with a pulsing ring** is an active distress beacon (section 7.6).
+- **An amber ring** marks a ship that is aground or not under command, or a beacon being tested. To hide these rings, turn off **Mark ships in difficulty** in **Settings**.
 
 A ship is removed 15 minutes after it was last heard.
 
@@ -419,23 +422,43 @@ The range rings are at 50, 100 and 150 nautical miles for aircraft, and 10, 20 a
 
 ### 7.6 Emergencies
 
+**For interest only.** Do not rely on this for anyone's safety. Signals can be missed, and some are tests or mistakes.
+
+**In the air**
+
 | Squawk | Meaning |
 |---|---|
 | 7700 | Emergency |
 | 7600 | Radio failure |
 | 7500 | Unlawful interference |
 
-An aircraft squawking any of these turns red with a pulsing ring, shows in a banner, sounds the alarm if you have turned it on, and goes in the log.
+**At sea**
 
-- **The banner** shows on every page and says which kind it is. **Show** goes to the aircraft, or the most serious if there are several. **Dismiss** hides the banner and stops the alarm, until another aircraft or a different code.
+| Distress beacon | MMSI starts with |
+|---|---|
+| Man overboard beacon, worn by a person | 972 |
+| Ship's emergency beacon (EPIRB-AIS) | 974 |
+| Search and rescue beacon (AIS-SART), often in a liferaft | 970 |
+
+An aircraft squawking any of these codes, or a beacon that is active, turns red with a pulsing ring, shows in a banner, sounds the alarm if you have turned it on, and goes in the log.
+
+- **The banner** shows on every page and says which kind it is. **Show** goes to the aircraft or beacon, or the most serious if there are several. **Dismiss** hides the banner and stops the alarm, until another aircraft or beacon, or a different code.
 - **The alarm** is off until you turn on **Sound an alarm** in **Settings**, which also plays it once. It repeats every 10 seconds. Browsers only allow sound after you have clicked somewhere on the page, so click once after opening it.
 - **Test the sound** in **Settings** plays it at any time, and says if the browser is blocking it. The sound comes from the device showing the page, not from the Pi.
 - **No sound in Safari on a Mac?** Open the **Safari** menu, choose the settings for this website and change **Auto-Play** from **Stop Media with Sound** to **Allow All Auto-Play**. Then quit Safari and open it again. Also check that the tab is not muted.
-- **The log** is at the bottom of **Tools**. It shows when each was first heard, for how long, and the last known height and position. It is kept when the tracker restarts, and holds the last 1,000. **Download as CSV** saves it for a spreadsheet.
+- **The log** is at the bottom of **Tools**. It shows when each was first heard, for how long, and the last known height and position. It is kept when the tracker restarts, and holds the last 1,000. Real emergencies are in red. **Download as CSV** saves it for a spreadsheet.
 
 ![A real aircraft squawking 7700, with its ring, the banner and its details.](assets/emergency.jpg)
 
 A code must last at least a second to count, as pilots can pass through 7700 while setting another one. Some are still tests or mistakes. Aircraft are only heard while the tracker is receiving them, so an emergency can be missed during the ships' turn.
+
+A beacon must say it is active twice, or send a message such as `MOB ACTIVE`. Its alert lasts until 15 minutes after it was last heard. Beacons are weak and close to the water, so expect to hear them only within several miles. They send for a short time each minute, so with one dongle on **Both**, keep the aircraft turn short (section 11.1).
+
+These go in the log without an alarm, as they are not calls for help:
+
+- **Beacon test:** beacons are tested from time to time, which also shows that you can receive them.
+- **Not under command** and **Aground:** a ship that cannot steer or move as it should, or has run aground. Crews set this by hand and can forget to change it.
+- **Safety message:** text broadcast by a ship or coast station, often a routine warning.
 
 ### 7.7 History
 
@@ -792,19 +815,24 @@ It is not affiliated with any of these projects, or with the makers of the dongl
 
 ## 16. Change History
 
-### 16.1 Version 0.5.1
+### 16.1 Version 0.6
+
+- Alerts for distress beacons at sea, and a log of beacon tests, ships in difficulty and safety messages (section 7.6).
+- Fixed: with one dongle, an emergency stayed on the screen after switching to receive only the other kind.
+
+### 16.2 Version 0.5.1
 
 - With one dongle on **Both**, the signal meter keeps both readings in place, and greys the one waiting for its turn (section 12.3).
 - The top bar no longer shifts as the signal numbers change.
 
-### 16.2 Version 0.5
+### 16.3 Version 0.5
 
 - Tracks for the selected target only, and following the selected target (sections 7.4 and 7.5).
 - A button to hide the side panel, for a larger map, with the details of whatever you click shown over the map (section 7.1).
 - With two dongles, the signal meter shows aircraft and ships separately (section 12.3).
 - Fixed: typing `united` in **Filter by anything** matched every flight to or from the United Kingdom or United States (section 9).
 
-### 16.3 Version 0.4
+### 16.4 Version 0.4
 
 - Emergency alerts: a pulsing ring, a banner and an optional alarm for squawks 7700, 7600 and 7500, and a log that downloads as CSV (section 7.6).
 - A history of the last day or more, to play back on the map or save as CSV (section 7.7).
@@ -815,14 +843,14 @@ It is not affiliated with any of these projects, or with the makers of the dongl
 - Two dongles at once have been tested with two real ones (section 11.2).
 - Automatic gain no longer interrupts reception when it makes a change.
 
-### 16.4 Version 0.3.1
+### 16.5 Version 0.3.1
 
 - Radio noise is no longer passed on to ship sites as if it were a message.
 - Sending ships has been tested with MarineTraffic (section 5.7).
 - How to check what a feed sends (section 14.4).
 - The version is shown at the bottom of the **Tools** page, and is part of each download's name.
 
-### 16.5 Version 0.3
+### 16.6 Version 0.3
 
 - Routes come from two free databases, and the app shows the one that best fits how the aircraft is flying (section 8.1).
 - Flights with several legs show the leg being flown.
@@ -830,13 +858,13 @@ It is not affiliated with any of these projects, or with the makers of the dongl
 - You can add your own source of routes (section 8.4).
 - A tidier **Tools** page.
 
-### 16.6 Version 0.2
+### 16.7 Version 0.2
 
 - Feeds FlightAware and other aircraft sites, through their own feeder programs.
 - Sends ships to sites such as AISHub.
 - Step-by-step guide to a Raspberry Pi station (section 5.6).
 
-### 16.7 Version 0.1
+### 16.8 Version 0.1
 
 - First version: aircraft and ships on a live map, with tracks, details, filters and a table.
 - One dongle, taking turns if you want both, or two at once.

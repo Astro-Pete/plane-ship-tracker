@@ -372,7 +372,7 @@ fn state(hub: &Hub) -> Value {
         "turn": hub.turn.lock().unwrap().map(Mode::name),
         "turns": hub.switchable.then(|| hub.turns.lock().unwrap().to_json()),
         // Whatever is being viewed.
-        "alerts": alerts(&hub.aircraft.lock().unwrap()),
+        "alerts": ([alerts(&hub.aircraft.lock().unwrap()), ship_alerts(&hub.ships.lock().unwrap())].concat()),
         "emergencies": hub.emergencies.lock().unwrap().count(),
         "history": hub.switchable.then(|| hub.history.lock().unwrap().state()),
         "signal": { "aircraft": hub.aircraft_signal.summary(), "ships": hub.ships_signal.summary() },
@@ -393,6 +393,14 @@ fn alerts(tracker: &aircraft::tracker::Tracker) -> Vec<Value> {
         Some(json!({ "id": format!("{:06X}", a.icao), "callsign": a.callsign, "squawk": a.alert()? }))
     };
     tracker.confirmed().filter_map(alert).collect()
+}
+
+/// Distress beacons that are active. They have their kind in place of a squawk.
+fn ship_alerts(tracker: &ships::tracker::Tracker) -> Vec<Value> {
+    let alert = |s: &ships::tracker::Ship| {
+        Some(json!({ "id": format!("{:09}", s.mmsi), "callsign": s.particulars.name, "squawk": s.alert()? }))
+    };
+    tracker.ships().filter_map(alert).collect()
 }
 
 fn aircraft_list(tracker: &aircraft::tracker::Tracker) -> Vec<Value> {
@@ -441,6 +449,9 @@ fn ship_list(tracker: &ships::tracker::Tracker) -> Vec<Value> {
                 "type_code": p.ship_type,
                 "type": p.ship_type.map(ships::message::ship_type_name),
                 "status": m.status,
+                "alert": s.alert(),
+                "notice": s.notice(),
+                "safety": s.safety.as_ref().map(|(text, _)| text),
                 "speed_kt": m.speed_kt,
                 "course": m.course,
                 "heading": m.heading,

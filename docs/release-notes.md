@@ -1,5 +1,13 @@
 Live aircraft (ADS-B) and ships (AIS) on a map, from a cheap RTL-SDR dongle.
 
+**New in 0.6**
+- **Distress beacons at sea.** An active man overboard beacon, ship's emergency beacon (EPIRB-AIS) or search and rescue beacon (AIS-SART) now raises the same alarm as an aircraft squawking 7700: a banner, a pulsing red ring, and a sound if you turn it on. Beacons being tested are logged, without an alarm.
+- **Ships in difficulty.** Ships reporting that they are aground or not under command get an amber ring and go in the log, without an alarm.
+- **Safety messages** broadcast by ships and coast stations are kept in the log.
+- **Fixed:** with one dongle, an emergency no longer stays on the screen after you switch to receiving only the other kind.
+
+For interest only: do not rely on this for anyone's safety. Beacons are weak and close to the water, so many will be out of range.
+
 **Fixed in 0.5.1**
 - With one dongle on **Both**, the signal meter no longer flips between one reading and two at each turn. Both stay in place, and the one waiting for its turn is greyed.
 - The top bar no longer shifts as the signal numbers change.
@@ -41,10 +49,10 @@ On Linux or a Raspberry Pi, run `./setup-linux.sh` again, with `--always-on` if 
 
 | Your computer | Download |
 |---|---|
-| Mac, Apple silicon or Intel | `plane-ship-tracker-macos-v0.5.1.zip` |
-| Windows 10 or 11, 64-bit | `plane-ship-tracker-windows-x64-v0.5.1.zip` |
-| Linux, 64-bit Intel or AMD | `plane-ship-tracker-linux-x86_64-v0.5.1.tar.gz` |
-| Raspberry Pi 4 or 5, 64-bit system | `plane-ship-tracker-raspberry-pi-v0.5.1.tar.gz` |
+| Mac, Apple silicon or Intel | `plane-ship-tracker-macos-v0.6.0.zip` |
+| Windows 10 or 11, 64-bit | `plane-ship-tracker-windows-x64-v0.6.0.zip` |
+| Linux, 64-bit Intel or AMD | `plane-ship-tracker-linux-x86_64-v0.6.0.tar.gz` |
+| Raspberry Pi 4 or 5, 64-bit system | `plane-ship-tracker-raspberry-pi-v0.6.0.tar.gz` |
 
 The User Guide (PDF) is inside each download and covers installing it step by step.
 
