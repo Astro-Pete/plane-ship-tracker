@@ -7,6 +7,7 @@ Live aircraft (ADS-B) and ships (AIS) on a map, from a cheap RTL-SDR dongle.
 - **Fixed:** with one dongle, an emergency no longer stays on the screen after you switch to receiving only the other kind.
 
 For interest only: do not rely on this for anyone's safety. Beacons are weak and close to the water, so many will be out of range.
+Tested on the air with a ship not under command and a safety message. The beacon alarm has only been tested with simulated signals.
 
 **Fixed in 0.5.1**
 - With one dongle on **Both**, the signal meter no longer flips between one reading and two at each turn. Both stay in place, and the one waiting for its turn is greyed.

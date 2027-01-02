@@ -52,6 +52,8 @@ on your computer and shows them in your web browser. The decoders are its own, w
 | ![Aircraft and ships in the table](docs/user-guide/assets/table.png) | ![The Tools page](docs/user-guide/assets/tools.png) |
 | **A larger map, with one track** | **Playing back the history** |
 | ![The map with the side panel hidden and the details over it](docs/user-guide/assets/map-expanded.jpg) | ![An earlier time on the map, with the playback controls](docs/user-guide/assets/playback.jpg) |
+| **A ship not under command** | **The emergency log** |
+| ![A ship with an amber ring, and its details](docs/user-guide/assets/ship-notice.jpg) | ![The log, with a ship, a safety message and an aircraft emergency](docs/user-guide/assets/emergency-log.png) |
 
 ## What you need
 

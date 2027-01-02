@@ -372,7 +372,7 @@ Setting your location in **Tools** puts a house on the map, adds range rings and
 | List | Everything heard. Click one to select it and centre the map on it |
 | Details | Everything known about the one selected (section 8) |
 
-![The map with the side panel hidden. The details of the selected aircraft are over the map, and only its track is shown.](assets/map-expanded.jpg)
+![The map with the side panel hidden. The details of the selected aircraft are over the map, and only its track is shown. The distance is hidden here.](assets/map-expanded.jpg)
 
 **For a larger map**, click the arrows under **+** and **-**. The details then have a **×** to close them, which also deselects the aircraft or ship.
 
@@ -424,17 +424,13 @@ The range rings are at 50, 100 and 150 nautical miles for aircraft, and 10, 20 a
 
 **For interest only.** Do not rely on this for anyone's safety. Signals can be missed, and some are tests or mistakes.
 
-**In the air**
-
-| Squawk | Meaning |
+| Aircraft squawk | Meaning |
 |---|---|
 | 7700 | Emergency |
 | 7600 | Radio failure |
 | 7500 | Unlawful interference |
 
-**At sea**
-
-| Distress beacon | MMSI starts with |
+| Distress beacon at sea | MMSI starts with |
 |---|---|
 | Man overboard beacon, worn by a person | 972 |
 | Ship's emergency beacon (EPIRB-AIS) | 974 |
@@ -448,7 +444,7 @@ An aircraft squawking any of these codes, or a beacon that is active, turns red 
 - **No sound in Safari on a Mac?** Open the **Safari** menu, choose the settings for this website and change **Auto-Play** from **Stop Media with Sound** to **Allow All Auto-Play**. Then quit Safari and open it again. Also check that the tab is not muted.
 - **The log** is at the bottom of **Tools**. It shows when each was first heard, for how long, and the last known height and position. It is kept when the tracker restarts, and holds the last 1,000. Real emergencies are in red. **Download as CSV** saves it for a spreadsheet.
 
-![A real aircraft squawking 7700, with its ring, the banner and its details.](assets/emergency.jpg)
+![A real aircraft squawking 7700, with its ring, the banner and its details. The distance is hidden here.](assets/emergency.jpg)
 
 A code must last at least a second to count, as pilots can pass through 7700 while setting another one. Some are still tests or mistakes. Aircraft are only heard while the tracker is receiving them, so an emergency can be missed during the ships' turn.
 
@@ -458,7 +454,13 @@ These go in the log without an alarm, as they are not calls for help:
 
 - **Beacon test:** beacons are tested from time to time, which also shows that you can receive them.
 - **Not under command** and **Aground:** a ship that cannot steer or move as it should, or has run aground. Crews set this by hand and can forget to change it.
-- **Safety message:** text broadcast by a ship or coast station, often a routine warning.
+- **Safety message:** text broadcast by a ship or coast station, often a routine warning or a test.
+
+![A real ship that reported it was not under command, played back later. It has an amber ring, and its details say why. The distance is hidden here.](assets/ship-notice.jpg)
+
+**Play back** beside an entry in the log shows that moment on the map again, if the history still goes back that far (section 7.7).
+
+![The log in Tools, with a ship not under command, a ship's monthly test message and an aircraft emergency.](assets/emergency-log.png)
 
 ### 7.7 History
 
@@ -650,7 +652,7 @@ If it still overloads at low gain, move the antenna away from the transmitter th
 
 ![The Tools page, with feeders connected. The address for ships is hidden here.](assets/tools.png)
 
-![The rest of the Tools page, with a real emergency in the log.](assets/tools-more.png)
+![History, further down the Tools page. The emergency log below it is shown in section 7.6.](assets/tools-more.png)
 
 - **Reception test** listens for a minute, then lists the messages, how many aircraft or ships were heard, and the furthest. Name each test to compare antennas or places. Traffic varies, so repeat it a few times.
 - **Antenna length** works out the best length and metal plate size for any frequency.
@@ -658,7 +660,7 @@ If it still overloads at low gain, move the antenna away from the transmitter th
 - **FlightAware flights** looks up the aircraft you click (section 8.3).
 - **Taking turns** sets how long one dongle spends on aircraft and on ships (section 11.1).
 - **History** plays back the last day or more, or saves it as CSV (section 7.7).
-- **Emergencies** lists the aircraft heard squawking an emergency (section 7.6).
+- **Emergencies** lists aircraft emergencies, distress beacons, ships in difficulty and safety messages (section 7.6).
 - **Feed tracking sites** passes what you receive on to sites such as FlightAware (sections 5.6 and 5.7).
 - **The version** that is running is at the bottom. **Check for updates** asks GitHub whether there is a newer one. Turn on **Check once a day** to have it look by itself while the page is open: a red dot appears on **Tools** when there is one. Each browser has its own switch. Nothing is downloaded or installed until you do it.
 
